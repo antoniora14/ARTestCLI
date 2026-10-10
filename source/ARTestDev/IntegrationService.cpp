@@ -3,6 +3,7 @@
 #include "PreparationService.h"
 #include "NativeService.h"
 #include "SdkLocation.h"
+#include "SdkAssociation.h"
 #include "TreeProcess.h"
 #include "Presentation.h"
 #include <QtConcurrentRun>
@@ -100,10 +101,15 @@ struct Runner {
 bool overlaps(const QString &a, const QString &b) { return a.compare(b, Qt::CaseInsensitive) == 0 || a.startsWith(b + '/', Qt::CaseInsensitive) || b.startsWith(a + '/', Qt::CaseInsensitive); }
 IntegrationResult integrate(IntegrationRequest r, Runner &run) {
     IntegrationResult result; result.target = r.target.value("cli").toString(); std::unique_ptr<Transaction> transaction;
+    std::unique_ptr<Lock> sdkAssociationLock;
     try {
         run.notice("Checking installation, resources and inputs…"); run.checkpoint();
         const auto sdk = inspectStagingExecutable(r.stagedExecutable); require(sdk.valid, sdk.diagnostics.join('\n'));
         r.project = inspectProject(r.project.root); require(r.project.valid, r.project.diagnostics.join('\n'));
+        if (r.project.language == "cpp") {
+            sdkAssociationLock = std::make_unique<Lock>(r.project.root + "/.artest/sdk-association.lock");
+            requireProjectSdk(r.project.projectFile, sdk.nativeSdk);
+        }
         checkProfile(r.target);
         const auto cli = absolute(r.target.value("cli").toString()), engine = absolute(r.target.value("engine").toString());
         for (const auto &path : {QFileInfo(cli).absolutePath(), r.target.value("catalog").toString(), r.target.value("configuration").toString()}) {

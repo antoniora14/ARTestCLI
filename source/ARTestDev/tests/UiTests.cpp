@@ -13,6 +13,9 @@
 #include <QMenu>
 #include <QContextMenuEvent>
 #include <QTimer>
+#include <QMessageBox>
+#include "SdkLocation.h"
+#include "RegistrationStore.h"
 
 static QString normalizedPath(const QString &path) {
     return QDir::cleanPath(QDir::fromNativeSeparators(path));
@@ -22,6 +25,36 @@ using namespace ARTestDev;
 class UiTests : public QObject {
     Q_OBJECT
 private slots:
+    void sdkAssociationConfirmation() {
+        namespace R = ARTestDev::Registration;
+        const auto staging = qEnvironmentVariable("ARTESTDEV_TEST_STAGING");
+        QTemporaryDir settings, workspace;
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+        CreateRequest r{"SDK GUI", "cpp", "driver-command", workspace.path(), inspectStagingExecutable(staging + "/ARTestDev.exe")};
+        auto c = finishCreation(beginCreation(r)); QVERIFY2(c.success, qPrintable(c.diagnostics.join('\n')));
+        const auto props = c.destination + "/ARTestSDK.local.props";
+        R::write(props, "<Project><PropertyGroup><ARTestSDKRoot>C:/SDK A with spaces/native-sdk</ARTestSDKRoot><UserProperty>keep</UserProperty></PropertyGroup></Project>");
+        const auto before = R::read(props);
+        AuthoringWidget widget(nullptr, QSettings::IniFormat, staging + "/ARTestDev.exe");
+        widget.open(inspectProject(c.destination)); widget.show();
+        auto *button = widget.findChild<QPushButton *>("changeProjectSdk"); QVERIFY(button && button->isEnabled());
+        auto *log = widget.findChild<QPlainTextEdit *>(); QVERIFY(log);
+        for (bool accept : {false, true}) {
+            bool seen = false, paths = false, excluded = false;
+            QTimer answer;
+            connect(&answer, &QTimer::timeout, &widget, [&] {
+                auto *dialog = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()); if (!dialog) return;
+                seen = true; paths = dialog->text().contains("C:/SDK A with spaces/native-sdk") && dialog->text().contains(staging + "/native-sdk");
+                excluded = widget.busy() && !widget.canClose() && !button->isEnabled();
+                dialog->done(accept ? QMessageBox::Yes : QMessageBox::Cancel);
+            }); answer.start(20); button->click();
+            QTRY_VERIFY_WITH_TIMEOUT(seen && !widget.busy(), 30000); answer.stop(); QVERIFY(paths); QVERIFY(excluded);
+            if (!accept) { QCOMPARE(R::read(props), before); QVERIFY(log->toPlainText().contains("cancelled")); }
+            else { QCOMPARE(projectSdkPath(c.destination), staging + "/native-sdk"); QTRY_VERIFY(log->toPlainText().contains("Reload the project in Visual Studio")); }
+        }
+        QVERIFY(!QFileInfo::exists(c.destination + "/.artest/native/Debug/current"));
+        QVERIFY(!QFileInfo::exists(c.destination + "/.artest/native/Release/current"));
+    }
     void clearMessages() {
         QTemporaryDir settings;
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());

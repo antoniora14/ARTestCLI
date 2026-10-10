@@ -45,6 +45,33 @@ previous SDK. Uninstalling through Windows removes only SDK files registered by
 MSI; external projects and preferences are retained. Do not change files inside
 the SDK: an inventory mismatch requires reinstallation.
 
+### C++ project associated with another SDK
+
+If Integrate reports an SDK association mismatch, compare **Project SDK** and
+**ARTestDev SDK** in the diagnostic. Building again does not change that association.
+
+1. Return to the project screen and click **Change project SDK…**.
+2. Review **From** and **To**. Confirm only if this is the intended SDK; Cancel
+   leaves the association unchanged. The destination must pass ARTestDev's complete
+   resource and compatibility checks.
+3. Reload the project in Visual Studio (close and reopen it if necessary), then
+   Build x64 with the configuration you will select for Integrate.
+4. Select **Integrate to ARTestCLI** explicitly. Results built using the previous
+   SDK are rejected. No build, integration or Test plan starts from the SDK change.
+
+Only the local SDK association changes. Custom properties, source, identities,
+Test plans, preferences, the integrated catalog and the previous SDK are preserved.
+An already associated project is left unchanged. Configuration and toolchain
+diagnostics instead identify the selected build configuration or changed build tools.
+
+If the file is busy, finish the other operation and try again. If an interruption
+leaves recovery pending, use **Change project SDK…** and confirm recovery first,
+then inspect the paths again. Recovery restores the prior association if replacement
+did not finish, or retains the complete new association if it did. Unknown or
+ambiguous files are preserved and reported; do not delete recovery files or edit
+internal configuration to bypass the diagnostic. This action does not migrate
+Python projects or environments.
+
 ## Observer record (not automated acceptance)
 
 Observe someone unfamiliar with the project complete Python and C++ using this

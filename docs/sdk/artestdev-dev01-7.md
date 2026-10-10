@@ -4,6 +4,60 @@ Status: implementation candidate based on
 `1d804fe8a8d6d4a6146ede22299c60e0c89ed950`; **not ACCEPTED**.
 No changes to Engine, public SDK, ABI/API/IPC or previously accepted stages.
 
+## Focused C++ SDK association correction (candidate)
+
+This correction is based on `2076bdf` on `codex/dev017-candidate`. DEV-01.7 remains
+pending; the historical results and preservation incident below are unchanged.
+
+Opening a C++ project does not silently change its SDK. Diagnostics identify the
+project SDK and this ARTestDev instance's SDK separately from stale configuration,
+toolchain selection or toolchain content. Rebuilding cannot fix a different local
+SDK association. On the project screen, **Change project SDK…** previews both paths
+and defaults to Cancel. Confirmation associates the project with the fully validated
+resources beside the current ARTestDev executable. It does not search for another
+SDK or modify the SDK installation.
+
+The operation replaces only the literal `ARTestSDKRoot` value in local props,
+preserving all other bytes. It supports the generated project import layout and a
+single unconditional UTF-8 local property, including relative paths and spaces.
+Duplicate/conditional definitions, expressions, custom imports, unsupported XML
+encodings and ambiguous layouts fail closed. Missing/corrupt/incompatible destination
+resources block the change. The supported project selection chain requires the generated
+SDK root fallback and SDK props expression, unconditional Globals placement, and the
+exact import order and conditions (including the native inner-build guard). Explicit
+old-SDK props paths, disabled imports, duplicate/relocated declarations and overrides
+are rejected before transaction creation; customizations are never repaired automatically.
+A missing old SDK does not prevent explicit reassociation
+to a valid destination. Already associated projects are not written.
+
+The confirmed props and project snapshots are rechecked with file handles excluding
+writers/replacement. The operation shares the native Debug/Release operation locks
+and a project association lock also held by C++ integration. The GUI excludes other
+actions and closing while confirmation or mutation is active. Python is unchanged.
+
+A project-local journal records exact before/after bytes. Same-volume no-overwrite
+renames preserve the old props as a backup and promote a complete candidate. This
+does not promise atomic availability or power-loss durability: an interruption
+between renames can temporarily leave props absent. Native checks reject pending
+recovery. Explicit **Change project SDK…** recovery restores the old file before
+promotion, or keeps the complete new file after promotion; foreign changes and
+unknown recovery content are preserved and block automatic recovery. No partial
+props contents are published. Recovery never builds or integrates.
+
+After a change, reload the project in Visual Studio and Build the selected x64
+configuration, then Integrate explicitly. Previous SDK outputs remain rejected by
+the existing input provenance checks. Sources, identities, Test plans, custom
+properties, preferences, existing SDKs/environments and integrated catalogs are not
+migrated or deleted. See the distributed `FIRST_USE.md` for the user steps.
+
+New evidence is retained separately under
+`artifacts/acceptance/dev017-sdk-association/`; its report records exact final tests,
+intermediate failures, source/binary bindings and remaining observation limits.
+The subsequent layout blocker correction has separate source/binary SHA-256 evidence
+in `artifacts/acceptance/dev017-sdk-association-layout/`; its report distinguishes new
+runs from earlier results. No historical evidence is replaced, and this correction
+does not declare acceptance.
+
 ## Preservation incident — blocked gate
 
 An intermediate version of the **test harness**, not the MSI, ran `New-Item -Force`

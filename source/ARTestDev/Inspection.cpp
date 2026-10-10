@@ -1,5 +1,6 @@
 #include "Inspection.h"
 #include "SdkLocation.h"
+#include "SdkAssociation.h"
 #include "Presentation.h"
 
 #include <QCryptographicHash>
@@ -155,25 +156,14 @@ Project inspectProject(const QString &folder) {
         } else {
             out.prerequisites << QStringLiteral("Local C++ configuration is missing. Specify the MSBuild and native SDK installed on this machine.");
         }
-        const QString propsPath = QDir(out.root).filePath(QStringLiteral("ARTestSDK.local.props"));
-        QFile props(propsPath);
-        if (QFileInfo(propsPath).isSymLink() || QFileInfo(propsPath).isJunction() || !props.open(QIODevice::ReadOnly)) {
-            out.prerequisites << QStringLiteral("A regular ARTestSDK.local.props file is missing. Configure the local native SDK path.");
-        } else {
-            QXmlStreamReader xml(&props);
-            QString sdkRoot;
-            while (!xml.atEnd()) {
-                xml.readNext();
-                if (xml.isStartElement() && xml.name() == QStringLiteral("ARTestSDKRoot"))
-                    sdkRoot = xml.readElementText();
-            }
-            const QString native = QDir::fromNativeSeparators(sdkRoot);
-            const QString resolvedSdk = QDir::cleanPath(QDir::isAbsolutePath(native) ? native : QDir(out.root).absoluteFilePath(native));
+        try {
+            const QString resolvedSdk = projectSdkPath(out.root);
             const auto staging = inspectStagingExecutable(QDir(resolvedSdk).filePath(QStringLiteral("../ARTestDev.exe")));
             const bool stagingSdk = staging.valid && QDir::cleanPath(resolvedSdk).compare(staging.nativeSdk, Qt::CaseInsensitive) == 0;
-            if (xml.hasError() || sdkRoot.isEmpty() || (!stagingSdk && !QFileInfo(QDir(resolvedSdk).filePath(QStringLiteral("sdk-manifest.json"))).isFile()))
-                out.prerequisites << QStringLiteral("Local native SDK missing or invalid props file. Correct ARTestSDKRoot in ARTestSDK.local.props.");
-        }
+            out.nativeSdk = resolvedSdk;
+            if (!stagingSdk && !QFileInfo(QDir(resolvedSdk).filePath(QStringLiteral("sdk-manifest.json"))).isFile())
+                out.prerequisites << QStringLiteral("Project SDK is missing, corrupt or incompatible. Use Change project SDK… to associate this project with the validated SDK of ARTestDev.");
+        } catch (const std::exception &e) { out.prerequisites << QString::fromUtf8(e.what()); }
     } else if (out.language == QStringLiteral("python")) {
         const QJsonObject portable = readObject(QDir(out.root).filePath(QStringLiteral("artest-project.json")), out.diagnostics);
         versionOne(portable, out.diagnostics);

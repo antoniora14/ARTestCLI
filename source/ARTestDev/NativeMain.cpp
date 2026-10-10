@@ -1,4 +1,5 @@
 #include "NativeOutputs.h"
+#include "SdkAssociation.h"
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QFileInfo>
@@ -17,8 +18,9 @@ int main(int argc, char **argv) {
         } else if (op == "check-project" || op == "validate-project") {
             ARTestDev::Native::require(a.size() == (op == "check-project" ? 5 : 6), "Incomplete project inspection");
             ARTestDev::Native::require(a.at(3) == "Debug" || a.at(3) == "Release", "Unsupported configuration");
+            ARTestDev::requireProjectSdk(a.at(2), a.at(4));
             const QString state = QFileInfo(a.at(2)).absolutePath() + "/.artest/native/" + a.at(3);
-            ARTestDev::Native::require(QFileInfo::exists(state + "/current/inputs.json"), "Missing build; compile in Visual Studio");
+            ARTestDev::Native::require(QFileInfo::exists(state + "/current/inputs.json"), "Missing build for configuration " + a.at(3) + " / x64; select this configuration and build in Visual Studio.");
             request = ARTestDev::Native::readObject(state + "/current/inputs.json").value("request").toObject();
             request["project"] = a.at(2); request["configuration"] = a.at(3); request["sdk"] = a.at(4);
         } else request = ARTestDev::Native::readObject(a.at(2));

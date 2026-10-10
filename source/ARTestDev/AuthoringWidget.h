@@ -1,5 +1,6 @@
 #pragma once
 #include "Authoring.h"
+#include "SdkAssociation.h"
 #include <QFutureWatcher>
 #include <QSettings>
 #include <QWidget>
@@ -41,6 +42,7 @@ private:
     void populateEditors();
     void log(const QString &text);
     void savePreferences();
+    void changeSdk();
     QSettings settings_;
     QString sdkExecutable_;
     QLineEdit *name_, *workspace_;
@@ -48,6 +50,7 @@ private:
     QComboBox *language_, *variant_, *python_, *editor_;
     QWidget *inputs_;
     QPushButton *generate_, *edit_, *recheck_, *manualEditor_, *manualPython_;
+    QPushButton *changeSdk_;
     QPlainTextEdit *diagnostics_;
     QLabel *validation_, *behavior_;
     Kit kit_;
@@ -66,6 +69,9 @@ private:
     QFutureWatcher<Tools> toolsWatcher_;
     QFutureWatcher<Creation> createWatcher_;
     QFutureWatcher<QString> editorWatcher_;
+    QFutureWatcher<SdkAssociation> associationWatcher_;
+    QFutureWatcher<QString> changeSdkWatcher_;
+    bool confirmingSdk_ = false;
     ProcessAdapter process_;
 };
 }

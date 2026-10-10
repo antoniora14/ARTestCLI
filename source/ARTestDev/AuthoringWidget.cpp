@@ -1,4 +1,5 @@
 #include "AuthoringWidget.h"
+#include <QMessageBox>
 #include "DiagnosticMenu.h"
 #include "SdkLocation.h"
 #include <QCoreApplication>
@@ -92,6 +93,28 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
     manualEditor_ = new QPushButton(QStringLiteral("Select IDE .exe…"));
     edit_ = new QPushButton(QStringLiteral("Edit")); edit_->setObjectName(QStringLiteral("edit"));
     editRow->addWidget(editor_, 1); editRow->addWidget(manualEditor_); editRow->addWidget(edit_); layout->addLayout(editRow);
+    changeSdk_ = new QPushButton(QStringLiteral("Change project SDK…")); changeSdk_->setObjectName(QStringLiteral("changeProjectSdk")); layout->addWidget(changeSdk_);
+    connect(changeSdk_, &QPushButton::clicked, this, &AuthoringWidget::changeSdk);
+    connect(&associationWatcher_, &QFutureWatcher<SdkAssociation>::finished, this, [this] {
+        const auto association = associationWatcher_.result();
+        log(association.diagnostic);
+        if (!association.valid || association.same) { refresh(); return; }
+        confirmingSdk_ = true; refresh();
+        QMessageBox dialog(QMessageBox::Question, QStringLiteral("Change project SDK"),
+            association.recovery ? association.diagnostic : QStringLiteral("Change the local C++ SDK association?\n\nFrom: %1\nTo: %2\n\nThe previous SDK and integrated catalog are preserved. Reload the project in Visual Studio and build afterward. Nothing will be built or integrated automatically.").arg(association.projectSdk, association.destination),
+            QMessageBox::Yes | QMessageBox::Cancel, this);
+        dialog.setTextFormat(Qt::PlainText); dialog.setDefaultButton(QMessageBox::Cancel);
+        const bool accepted = dialog.exec() == QMessageBox::Yes;
+        confirmingSdk_ = false;
+        if (accepted) {
+            const auto executable = sdkExecutable_;
+            changeSdkWatcher_.setFuture(QtConcurrent::run([association, executable] { return changeProjectSdk(association, executable); }));
+        } else log(QStringLiteral("SDK change cancelled; association unchanged."));
+        refresh();
+    });
+    connect(&changeSdkWatcher_, &QFutureWatcher<QString>::finished, this, [this] {
+        log(changeSdkWatcher_.result()); refresh();
+    });
     recheck_ = new QPushButton(QStringLiteral("Check again")); recheck_->setObjectName(QStringLiteral("recheck")); layout->addWidget(recheck_);
     diagnostics_ = new QPlainTextEdit; diagnostics_->setReadOnly(true); diagnostics_->setMaximumBlockCount(2000); enableDiagnosticClear(diagnostics_); layout->addWidget(diagnostics_, 1);
     connect(name_, &QLineEdit::textChanged, this, &AuthoringWidget::refresh);
@@ -139,6 +162,7 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
     });
     connect(&kitWatcher_, &QFutureWatcher<Kit>::finished, this, [this] {
         kit_ = kitWatcher_.result();
+        if (project_.language == QStringLiteral("cpp")) log(QStringLiteral("Project SDK: %1\nARTestDev SDK: %2\nIf these locations differ, use Change project SDK… before building.").arg(project_.nativeSdk, QFileInfo(sdkExecutable_).absolutePath() + "/native-sdk"));
         log(kit_.valid ? QStringLiteral("Local resource inventory verified. Authoring resources: %1").arg(kit_.root) : kit_.diagnostics.join('\n'));
         refresh();
     });
@@ -204,12 +228,12 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
 }
 QString AuthoringWidget::selectedPython() const { return python_->currentText(); }
 bool AuthoringWidget::busy() const {
-    return generating_ || process_.busy() || projectWatcher_.isRunning() || kitWatcher_.isRunning() || toolsWatcher_.isRunning() || createWatcher_.isRunning() || editorWatcher_.isRunning();
+    return confirmingSdk_ || associationWatcher_.isRunning() || changeSdkWatcher_.isRunning() || generating_ || process_.busy() || projectWatcher_.isRunning() || kitWatcher_.isRunning() || toolsWatcher_.isRunning() || createWatcher_.isRunning() || editorWatcher_.isRunning();
 }
 bool AuthoringWidget::canClose() const {
     // File workers must finish; read-only probes retain ProcessAdapter's bounded teardown.
     // An unconfirmed create child only owns its unpublished staging directory.
-    return !generating_ && !projectWatcher_.isRunning() && !kitWatcher_.isRunning() && !toolsWatcher_.isRunning() &&
+    return !confirmingSdk_ && !associationWatcher_.isRunning() && !changeSdkWatcher_.isRunning() && !generating_ && !projectWatcher_.isRunning() && !kitWatcher_.isRunning() && !toolsWatcher_.isRunning() &&
            !createWatcher_.isRunning() && !editorWatcher_.isRunning();
 }
 void AuthoringWidget::log(const QString &text) { if (!text.isEmpty()) diagnostics_->appendPlainText(text); }
@@ -238,6 +262,8 @@ void AuthoringWidget::refresh() {
     validation_->setText(active ? QStringLiteral("Operation in progress; please wait. Your data is preserved.") : errors.isEmpty() ? QStringLiteral("Destination: %1/%2").arg(workspace_->text(), name_->text()) : errors.join('\n'));
     generate_->setEnabled(!active && errors.isEmpty());
     edit_->setEnabled(!active && project_.valid);
+    changeSdk_->setVisible(project_.valid && project_.language == QStringLiteral("cpp"));
+    changeSdk_->setEnabled(!active && project_.valid && project_.language == QStringLiteral("cpp"));
     emit busyChanged(active);
 }
 void AuthoringWidget::savePreferences() {
@@ -350,4 +376,10 @@ void AuthoringWidget::newProject() {
     refresh();
 }
 void AuthoringWidget::activate() { recheck(); }
+void AuthoringWidget::changeSdk() {
+    if (busy() || !project_.valid || project_.language != QStringLiteral("cpp")) return;
+    const auto project = project_.projectFile, executable = sdkExecutable_;
+    associationWatcher_.setFuture(QtConcurrent::run([project, executable] { return inspectSdkAssociation(project, executable); }));
+    refresh();
+}
 }

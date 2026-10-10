@@ -14,6 +14,7 @@ struct Project {
     QString plan;
     QString python;
     QString msbuild;
+    QString nativeSdk;
     QStringList prerequisites;
     QStringList targetDiagnostics;
     QStringList diagnostics;

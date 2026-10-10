@@ -2,6 +2,7 @@
 #include "IntegrationService.h"
 #include "Authoring.h"
 #include "SdkLocation.h"
+#include "SdkAssociation.h"
 #include "TreeProcess.h"
 #include <QTest>
 #include <QTemporaryDir>
@@ -168,6 +169,52 @@ private slots:
     void realIntegration_data() {
         QTest::addColumn<QString>("language"); QTest::addColumn<QString>("variant");
         for (const auto &language : {"cpp", "python"}) for (const auto &variant : {"driver-only", "command-only", "driver-command"}) QTest::newRow(qPrintable(QString(language) + '-' + variant)) << QString(language) << QString(variant);
+    }
+    void sdkReassociationIntegration() {
+        const auto root = fresh(), oldSdk = root + "/SDK A with spaces";
+        R::copy(qEnvironmentVariable("ARTESTDEV_TEST_OLD_SDK", sdk_), oldSdk);
+        CreateRequest request{"SDK association", "cpp", "driver-command", root + "/projects", inspectStagingExecutable(oldSdk + "/ARTestDev.exe")};
+        auto c = finishCreation(beginCreation(request)); QVERIFY2(c.success, qPrintable(c.diagnostics.join('\n')));
+        const auto project = inspectProject(c.destination); QVERIFY(project.valid);
+        auto target = R::manualProfile(cli_, root + "/local");
+        const auto build = [&](const QString &name) {
+            return process(qEnvironmentVariable("ARTESTDEV_TEST_MSBUILD"), {project.projectFile, "/t:Build", "/m:1", "/nr:false", "/v:minimal", "/p:Configuration=" + config_ + ";Platform=x64"}, root + '/' + name + ".log");
+        };
+        const auto firstBuild = build("sdk-A-build"); QVERIFY2(firstBuild.status == ProcessResult::Status::Success, firstBuild.output.constData());
+        const auto currentSdk = sdk_; sdk_ = oldSdk;
+        const auto initial = integrate(project, target, root + "/local"); sdk_ = currentSdk;
+        QVERIFY2(initial.success, qPrintable(initial.diagnostic));
+        const auto catalogBefore = R::inventory(target.value("catalog").toString());
+        const auto configBefore = R::inventory(target.value("configuration").toString());
+        const auto profileBefore = R::read(root + "/local/installations.json");
+        const auto refused = integrate(project, target, root + "/local"); QVERIFY(!refused.success);
+        QVERIFY2(refused.diagnostic.contains("Project SDK:") && refused.diagnostic.contains("ARTestDev SDK:"), qPrintable(refused.diagnostic));
+        const auto before = R::inventory(project.root), oldInventory = R::inventory(oldSdk);
+        const auto preview = inspectSdkAssociation(project.projectFile, sdk_ + "/ARTestDev.exe"); QVERIFY(preview.valid && !preview.same);
+        const auto changed = changeProjectSdk(preview, sdk_ + "/ARTestDev.exe"); QVERIFY2(changed.startsWith("Project SDK changed"), qPrintable(changed));
+        QCOMPARE(R::inventory(target.value("catalog").toString()), catalogBefore);
+        QCOMPARE(R::inventory(target.value("configuration").toString()), configBefore);
+        QCOMPARE(R::read(root + "/local/installations.json"), profileBefore);
+        const auto after = R::inventory(project.root);
+        for (auto it = before.begin(); it != before.end(); ++it) if (it.key() != "ARTestSDK.local.props") QCOMPARE(after.value(it.key()), it.value());
+        const auto stale = integrate(project, target, root + "/local"); QVERIFY(!stale.success);
+        QVERIFY2(stale.diagnostic.contains("Stale SDK build outputs"), qPrintable(stale.diagnostic));
+        const auto secondBuild = build("sdk-B-build"); QVERIFY2(secondBuild.status == ProcessResult::Status::Success, secondBuild.output.constData());
+        auto toolchain = R::load(project.root + "/.artest/native/" + config_ + "/current/inputs.json").value("request").toObject();
+        toolchain["windowsSdkVersion"] = "10.0.1.0";
+        R::save(root + "/toolchain-request.json", toolchain);
+        const auto toolchainResult = process(sdk_ + "/ARTestDevNative.exe", {"inspect", root + "/toolchain-request.json"}, root + "/toolchain-diagnostic.log");
+        QCOMPARE(toolchainResult.exitCode, 1); QVERIFY(toolchainResult.output.contains("Stale toolchain selection: windowsSdkVersion"));
+        const auto otherConfiguration = config_ == "Debug" ? QString("Release") : QString("Debug");
+        const auto configurationResult = process(sdk_ + "/ARTestDevNative.exe", {"check-project", project.projectFile, otherConfiguration, sdk_ + "/native-sdk"}, root + "/configuration-diagnostic.log");
+        QCOMPARE(configurationResult.exitCode, 1); QVERIFY(configurationResult.output.contains(("Missing build for configuration " + otherConfiguration).toUtf8()));
+        const auto integrated = integrate(project, target, root + "/local"); QVERIFY2(integrated.success, qPrintable(integrated.diagnostic));
+        QCOMPARE(R::inventory(oldSdk), oldInventory);
+        const auto catalog = R::inventory(target.value("catalog").toString());
+        const auto same = inspectSdkAssociation(project.projectFile, sdk_ + "/ARTestDev.exe"); QVERIFY(same.valid && same.same);
+        const auto projectBeforeNoop = R::inventory(project.root);
+        QVERIFY(changeProjectSdk(same, sdk_ + "/ARTestDev.exe").contains("no files changed"));
+        QCOMPARE(R::inventory(project.root), projectBeforeNoop); QCOMPARE(R::inventory(target.value("catalog").toString()), catalog);
     }
     void realIntegration() {
         QFETCH(QString, language); QFETCH(QString, variant);

@@ -1,6 +1,7 @@
 #include "NativeOutputs.h"
 #include "NativeRetention.h"
 #include "SdkLocation.h"
+#include "SdkAssociation.h"
 #include "TreeProcess.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -380,6 +381,21 @@ QJsonObject requestChecked(QJsonObject r) {
     r["extensionId"] = p.value("extensionId");
     return r;
 }
+void checkSelection(const QJsonObject &before, const QJsonObject &now) {
+    require(before.value("sdk") == now.value("sdk"), QString("Stale SDK build outputs.\nBuild SDK: %1\nProject / ARTestDev SDK: %2\nReload the project in Visual Studio and build; outputs from the previous SDK cannot be integrated.").arg(before.value("sdk").toString(), now.value("sdk").toString()));
+    require(before.value("configuration") == now.value("configuration") && before.value("platform") == now.value("platform"),
+        "Stale configuration selection. Build " + now.value("configuration").toString() + " / " + now.value("platform").toString() + " in Visual Studio.");
+    for (const auto &key : {"msbuild", "toolchain", "windowsSdk", "windowsSdkVersion"})
+        require(before.value(key) == now.value(key), "Stale toolchain selection: " + QString(key) + ". Built with: " + before.value(key).toString() + "; selected: " + now.value(key).toString() + ". Build in Visual Studio.");
+    require(before == now, "Stale project build selection; build in Visual Studio.");
+}
+void checkInputs(const QJsonObject &before, const QJsonObject &now) {
+    checkSelection(before.value("request").toObject(), now.value("request").toObject());
+    require(before.value("sdk") == now.value("sdk"), "Stale SDK content at " + now.value("request").toObject().value("sdk").toString() + ". Reload the project in Visual Studio and build.");
+    for (const auto &key : {"msbuild", "msbuildTools", "compiler", "compilerHeaders", "compilerLibraries", "windowsHeaders", "windowsUmLibraries", "windowsCrtLibraries", "windowsTools", "environment"})
+        require(before.value(key) == now.value(key), "Stale toolchain content or environment: " + QString(key) + ". Build in Visual Studio.");
+    require(before == now, "Stale project sources or evaluated build configuration; build in Visual Studio.");
+}
 }
 #ifdef ARTESTDEV_TESTING
 void publishFixture(const QString &state, const QString &project, const QString &revision) {
@@ -585,7 +601,7 @@ QJsonObject inspect(const QJsonObject &request) {
     InputSnapshot captured; snapshot = &captured;
     const auto clearSnapshot = qScopeGuard([] { snapshot = nullptr; inputHashing = false; });
     const auto r = requestChecked(request); const QString state = stateRoot(r);
-    require(exists(state), "Missing build; compile in Visual Studio"); Lock lock(state + "/operation.lock"); checkState(state);
+    require(exists(state), "Missing build; compile in Visual Studio"); Lock lock(state + "/operation.lock"); requireProjectSdk(r.value("project").toString(), r.value("sdk").toString()); checkState(state);
     require(!exists(state + "/transaction.json"), "Recovery required; build in Visual Studio before validation");
     prune(state, r.value("project").toString());
     const auto owner = owned(state + "/current", r.value("project").toString());
@@ -594,8 +610,10 @@ QJsonObject inspect(const QJsonObject &request) {
         QFile::remove(state + "/transaction.json");
         try { prune(state, r.value("project").toString()); } catch (const std::exception &) { }
     });
-    require(readObject(state + "/current/inputs.json").value("request").toObject() == r, "Stale SDK/configuration/toolchain selection; build in Visual Studio");
-    require(owner.value("inputIdentity") == identity(inputs(r)), "Stale source, SDK, configuration or toolchain; build in Visual Studio");
+    checkSelection(readObject(state + "/current/inputs.json").value("request").toObject(), r);
+    const auto currentInputs = inputs(r);
+    checkInputs(readObject(state + "/current/inputs.json"), currentInputs);
+    require(owner.value("inputIdentity") == identity(currentInputs), "Stale build identity; build in Visual Studio");
     require(QFile::remove(state + "/transaction.json"), "Inspection complete but journal cleanup failed; recovery required");
     prune(state, r.value("project").toString());
     return {{"status", "compiled"}, {"revision", owner.value("revision")}, {"package", state + "/current/package"}, {"inputIdentity", owner.value("inputIdentity")}};
@@ -606,7 +624,7 @@ QJsonObject build(const QJsonObject &request, bool rebuild) {
     InputSnapshot captured; snapshot = &captured;
     const auto clearSnapshot = qScopeGuard([] { snapshot = nullptr; inputHashing = false; });
     const auto r = requestChecked(request); const QString project = r.value("project").toString(), root = QFileInfo(project).absolutePath(), state = stateRoot(r);
-    mkdir(state); Lock lock(state + "/operation.lock"); recover(state, project); prune(state, project);
+    mkdir(state); Lock lock(state + "/operation.lock"); requireProjectSdk(project, r.value("sdk").toString()); recover(state, project); prune(state, project);
     const QString current = state + "/current", journal = state + "/transaction.json";
     const QString cache = state + "/intermediates";
     if (exists(cache)) verifyScratch(cache, project);
@@ -756,7 +774,7 @@ QJsonObject build(const QJsonObject &request, bool rebuild) {
 }
 QJsonObject clean(const QJsonObject &request) {
     const auto r = requestChecked(request); const QString state = stateRoot(r), project = r.value("project").toString();
-    mkdir(state); Lock lock(state + "/operation.lock"); checkState(state);
+    mkdir(state); Lock lock(state + "/operation.lock"); requireProjectSdk(r.value("project").toString(), r.value("sdk").toString()); checkState(state);
     require(!exists(state + "/transaction.json") && !exists(state + "/retirement.json"), "Recovery pending; Clean preserves all state");
     prune(state, project);
     if (exists(state + "/intermediates")) retireScratch(state, state + "/intermediates", project);
@@ -766,7 +784,7 @@ QJsonObject validate(const QJsonObject &request, const QString &cli) {
     InputSnapshot captured; snapshot = &captured;
     const auto clearSnapshot = qScopeGuard([] { snapshot = nullptr; inputHashing = false; });
     const auto r = requestChecked(request); const QString state = stateRoot(r), project = r.value("project").toString();
-    require(exists(state), "Missing build; compile in Visual Studio"); Lock lock(state + "/operation.lock"); checkState(state);
+    require(exists(state), "Missing build; compile in Visual Studio"); Lock lock(state + "/operation.lock"); requireProjectSdk(r.value("project").toString(), r.value("sdk").toString()); checkState(state);
     require(!exists(state + "/transaction.json"), "Recovery required before target validation");
     prune(state, project);
     const auto owner = owned(state + "/current", project);
@@ -783,10 +801,11 @@ QJsonObject validate(const QJsonObject &request, const QString &cli) {
             prune(state, project);
         } catch (const std::exception &) { }
     });
-    require(readObject(state + "/current/inputs.json").value("request").toObject() == r, "Stale SDK/configuration/toolchain selection; build in Visual Studio");
+    checkSelection(readObject(state + "/current/inputs.json").value("request").toObject(), r);
     require(QDir::isAbsolutePath(cli) && QFileInfo(cli).isFile() && QFileInfo(QFileInfo(cli).absolutePath() + "/ARTestEngine.dll").isFile(), "Select an existing separate CLI/Engine installation");
     const auto before = inputs(r);
-    require(owner.value("inputIdentity") == identity(before), "Stale build; compile in Visual Studio");
+    checkInputs(readObject(state + "/current/inputs.json"), before);
+    require(owner.value("inputIdentity") == identity(before), "Stale build identity; build in Visual Studio");
     ordinary(cli); require(QDir::isAbsolutePath(cli) && QFileInfo(cli).fileName().compare("ARTestCLI.exe", Qt::CaseInsensitive) == 0, "Select an explicit separate ARTestCLI.exe");
     const QString target = QFileInfo(cli).absolutePath();
     const auto nested = [](const QString &a, const QString &b) { return a.compare(b, Qt::CaseInsensitive) == 0 || a.startsWith(b + '/', Qt::CaseInsensitive); };
