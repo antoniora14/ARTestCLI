@@ -16,7 +16,7 @@ QString hash(const QByteArray &bytes);
 QString digest(const QString &path);
 QJsonObject inventory(const QString &path);
 void copy(const QString &from, const QString &to);
-void move(const QString &from, const QString &to);
+void move(const QString &from, const QString &to, const QString &phase = "unspecified");
 QString configurationRoot();
 QJsonObject registry(const QString &root);
 QJsonObject manualProfile(const QString &path, const QString &root);
@@ -37,6 +37,7 @@ class Transaction final {
 public:
     Transaction(QJsonObject profile, QString root);
     void recover();
+    QString recoverAfterFailure(const QString &original);
     void stage(const QString &package, const QString &receipt, const QString &revision,
                const QString &extension, const QString &language);
     QString candidate() const;

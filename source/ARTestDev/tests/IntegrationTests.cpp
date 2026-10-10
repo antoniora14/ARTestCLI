@@ -15,6 +15,12 @@
 #include <QUuid>
 #include <QCoreApplication>
 #include <iostream>
+#include <QScopeGuard>
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <aclapi.h>
+#include <sddl.h>
 using namespace ARTestDev;
 namespace R = ARTestDev::Registration;
 class IntegrationTests final : public QObject {
@@ -72,6 +78,99 @@ private slots:
         QVERIFY_THROWS_EXCEPTION(std::exception, R::Transaction(p, root + "/local"));
         auto missing = p; missing["engine"] = root + "/missing.dll"; QVERIFY_THROWS_EXCEPTION(std::exception, R::checkProfile(missing));
         auto nested = p; nested["configuration"] = root + "/catalog/config"; QVERIFY_THROWS_EXCEPTION(std::exception, R::checkProfile(nested));
+    }
+    void publicationDiagnostics_data() {
+        QTest::addColumn<bool>("interruptRecovery");
+        QTest::newRow("recovery-finished") << false;
+        QTest::newRow("recovery-interrupted-then-resumed") << true;
+    }
+    void publicationDiagnostics() {
+        QFETCH(bool, interruptRecovery);
+        const auto root = fresh(), pkg = package(root); const auto p = profile(root);
+        R::save(root + "/config/python-environments.json", {{"foreign", "retained receipt"}});
+        initial(p, root, pkg);
+        const auto before = R::inventory(root + "/catalog");
+        QStringList files{root + "/config/registrations.json", root + "/config/python-environments.json", root + "/local/installations.json"};
+        QStringList hashes; for (const auto &file : files) hashes << R::digest(file);
+        const auto journal = root + "/config/.artest-register-transaction.json";
+        QString original, diagnostic;
+        {
+            R::Transaction tx(p, root + "/local");
+            R::write(pkg + "/payload", "new"); tx.stage(pkg, {}, "rev2", "example", "cpp");
+            const auto source = QDir::toNativeSeparators(root + "/catalog");
+            const auto held = CreateFileW(reinterpret_cast<LPCWSTR>(source.utf16()), GENERIC_READ,
+                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+            QVERIFY(held != INVALID_HANDLE_VALUE); const auto release = qScopeGuard([&] { CloseHandle(held); });
+            try { tx.promote(); QFAIL("Rename must fail under real no-delete sharing handle"); }
+            catch (const std::exception &e) { original = QString::fromUtf8(e.what()); }
+            QVERIFY2(original.contains("Windows error: 32"), qPrintable(original));
+            wchar_t nativeMessage[2048]{};
+            const auto length = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                nullptr, ERROR_SHARING_VIOLATION, 0, nativeMessage, 2048, nullptr);
+            QVERIFY(length > 0);
+            QVERIFY(original.contains("Native message: " + QString::fromWCharArray(nativeMessage, static_cast<int>(length)).trimmed()));
+            QVERIFY(original.contains("Category: blocking")); QVERIFY(original.contains("Phase: backingUp"));
+            QVERIFY(original.contains("Operation: MoveFileExW (no overwrite)"));
+            QVERIFY(original.contains("Source: " + source)); QVERIFY(original.contains("Destination: "));
+            QVERIFY(original.contains("Blocking resource: " + source)); QVERIFY(original.contains("Blocking process: unknown"));
+            HANDLE archiveLock = INVALID_HANDLE_VALUE;
+            if (interruptRecovery) {
+                const auto path = QDir::toNativeSeparators(journal);
+                archiveLock = CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                QVERIFY(archiveLock != INVALID_HANDLE_VALUE);
+            }
+            const auto unlock = qScopeGuard([&] { if (archiveLock != INVALID_HANDLE_VALUE) CloseHandle(archiveLock); });
+            diagnostic = tx.recoverAfterFailure(original);
+            QVERIFY(diagnostic.startsWith(original + '\n'));
+            QVERIFY2(diagnostic.contains(interruptRecovery ? "RECOVERY REQUIRED:" : "Recovery finished;"), qPrintable(diagnostic));
+            if (interruptRecovery) {
+                QVERIFY(diagnostic.contains("Phase: recovery/archive-journal"));
+                QVERIFY(QFileInfo::exists(journal)); QVERIFY(QFileInfo::exists(journal + ".recovery"));
+            }
+        }
+        // A new owner resumes the persisted cursor after the failed recovery.
+        { R::Transaction tx(p, root + "/local"); tx.recover(); }
+        QCOMPARE(R::inventory(root + "/catalog"), before);
+        for (qsizetype i = 0; i < files.size(); ++i) QCOMPARE(R::digest(files[i]), hashes[i]);
+        QVERIFY(!QFileInfo::exists(journal));
+        R::save(root + "/diagnostic-evidence.json", {{"original", original}, {"diagnostic", diagnostic},
+            {"catalogSha256Inventory", before}, {"associationSha256", QJsonArray::fromStringList(hashes)}});
+    }
+    void renameFailureCategories() {
+        const auto root = fresh(), from = root + "/source", to = root + "/occupied";
+        R::write(from, "source"); R::write(to, "foreign");
+        auto failure = [&](const QString &a, const QString &b) {
+            try { R::move(a, b, "test/rename"); } catch (const std::exception &e) { return QString::fromUtf8(e.what()); }
+            return QString();
+        };
+        const auto occupied = failure(from, to);
+        QVERIFY2(occupied.contains("Category: destination occupied"), qPrintable(occupied));
+        QCOMPARE(R::digest(from), R::hash("source")); QCOMPARE(R::digest(to), R::hash("foreign"));
+        QVERIFY(QDir().mkpath(root + "/directory-source")); QVERIFY(QDir().mkpath(root + "/directory-destination"));
+        const auto occupiedDirectory = failure(root + "/directory-source", root + "/directory-destination");
+        QVERIFY2(occupiedDirectory.contains("Category: destination occupied"), qPrintable(occupiedDirectory));
+        QVERIFY(QFileInfo::exists(root + "/directory-source")); QVERIFY(QFileInfo::exists(root + "/directory-destination"));
+        const auto longRoot = root + '/' + QString(100, 'a') + '/' + QString(100, 'b') + "/Unicode-\u00f1 space";
+        R::write(longRoot + "/source", "long path"); R::move(longRoot + "/source", longRoot + "/destination", "test/long-path");
+        QCOMPARE(R::digest(longRoot + "/destination"), R::hash("long path"));
+        const auto unknown = failure(root + "/missing", root + "/absent");
+        QVERIFY2(unknown.contains("Windows error: 2") && unknown.contains("Category: unknown"), qPrintable(unknown));
+        const auto parent = root + "/restricted"; QVERIFY(QDir().mkpath(parent));
+        auto native = QDir::toNativeSeparators(parent).toStdWString();
+        PACL oldAcl = nullptr, readOnlyAcl = nullptr; PSECURITY_DESCRIPTOR oldDescriptor = nullptr, readOnlyDescriptor = nullptr;
+        QCOMPARE(GetNamedSecurityInfoW(native.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &oldAcl, nullptr, &oldDescriptor), DWORD(ERROR_SUCCESS));
+        const auto freeOld = qScopeGuard([&] { LocalFree(oldDescriptor); });
+        QVERIFY(ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;OICI;GRGX;;;WD)", SDDL_REVISION_1, &readOnlyDescriptor, nullptr));
+        const auto freeNew = qScopeGuard([&] { LocalFree(readOnlyDescriptor); });
+        BOOL present = FALSE, defaulted = FALSE; QVERIFY(GetSecurityDescriptorDacl(readOnlyDescriptor, &present, &readOnlyAcl, &defaulted));
+        const auto restore = qScopeGuard([&] { SetNamedSecurityInfoW(native.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, oldAcl, nullptr); });
+        QCOMPARE(SetNamedSecurityInfoW(native.data(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, readOnlyAcl, nullptr), DWORD(ERROR_SUCCESS));
+        const auto denied = failure(from, parent + "/destination");
+        QVERIFY2(denied.contains("Windows error: 5") && denied.contains("Category: access denied"), qPrintable(denied));
+        QVERIFY(denied.contains("Blocking process: unknown")); QVERIFY(denied.contains("Check permissions"));
+        QCOMPARE(R::digest(from), R::hash("source")); QVERIFY(!QFileInfo::exists(parent + "/destination"));
+        R::save(root + "/category-evidence.json", {{"occupied", occupied}, {"denied", denied}, {"unknown", unknown}});
     }
     void selectionAndPreservation() {
         const auto root = fresh(); const auto p = profile(root); const auto pkg = package(root);

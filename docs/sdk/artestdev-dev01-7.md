@@ -58,6 +58,33 @@ in `artifacts/acceptance/dev017-sdk-association-layout/`; its report distinguish
 runs from earlier results. No historical evidence is replaced, and this correction
 does not declare acceptance.
 
+## Focused publication failure diagnostics (2026-10-10)
+
+Based on `fd61e16`; the SDK association correction is accepted and DEV-01.7
+remains pending. Rename failures now retain the Windows error at the failed
+no-overwrite operation, with the native system message, publication/recovery
+phase, source and destination. Native messages use the Windows language.
+Sharing/locking errors, access denied, occupied destinations and unknown errors
+have separate guidance. Access denied does not by itself prove an ACL cause.
+
+The original failure remains first when recovery also fails. **Recovery finished**
+means the existing recovery checks completed; **RECOVERY REQUIRED** means preserve
+the journal, cursor, catalog and backups for inspection. Do not delete unknown
+content or locks. A committed transaction retains its existing committed semantics.
+There are no automatic retries, process closures, permission changes or elevation.
+
+A single best-effort DELETE-access sharing probe of the source may identify a
+resource with a currently incompatible open handle. This later observation does
+not replace the original error or prove which process caused it. The probe does
+not enumerate descendants or processes; blocking process is **unknown**. Failure
+or lack of evidence is reported as **unknown** and does not gate recovery. The
+query has a fixed call count, not a guaranteed filesystem response time.
+No cause or responsible process is established for the historical incident.
+
+Separate source/binary hashes, new Debug/Release results and unsuccessful attempts
+are retained in `artifacts/acceptance/dev017-publication-diagnostics/`. Earlier
+evidence is unchanged. This diagnostic correction does not accept DEV-01.7.
+
 ## Preservation incident — blocked gate
 
 An intermediate version of the **test harness**, not the MSI, ran `New-Item -Force`

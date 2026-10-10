@@ -93,8 +93,38 @@ void copy(const QString &from, const QString &to) {
     }
     require(inventory(from) == before && inventory(to) == before, "Source changed during copy; candidate preserved: " + to);
 }
-void move(const QString &from, const QString &to) {
-    ordinary(from); ordinary(to); require(!QFileInfo::exists(to) && QDir().rename(from, to), "Cannot rename; preserve journal: " + from + " -> " + to);
+void move(const QString &from, const QString &to, const QString &phase) {
+    ordinary(from); ordinary(to);
+    const auto source = QDir::toNativeSeparators(absolute(from));
+    const auto destination = QDir::toNativeSeparators(absolute(to));
+    const auto nativeSource = QStringLiteral("\\\\?\\") + source;
+    const auto nativeDestination = QStringLiteral("\\\\?\\") + destination;
+    // No replacement or cross-volume copy fallback. Capture before any Qt/Win32 call.
+    if (MoveFileExW(reinterpret_cast<LPCWSTR>(nativeSource.utf16()), reinterpret_cast<LPCWSTR>(nativeDestination.utf16()), 0)) return;
+    const DWORD error = GetLastError();
+    wchar_t message[2048]{};
+    const auto length = FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+        nullptr, error, 0, message, 2048, nullptr);
+    const auto nativeMessage = length ? QString::fromWCharArray(message, static_cast<int>(length)).trimmed() : QString("unknown (system message unavailable)");
+    QString category = "unknown", guidance = "Preserve the journal and paths for inspection; the native error does not establish a cause.";
+    if (error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION) {
+        category = "blocking"; guidance = "Finish use of these resources in the owning application, then explicitly try integration again after recovery. No process was closed.";
+    } else if (error == ERROR_ACCESS_DENIED || error == ERROR_PRIVILEGE_NOT_HELD) {
+        category = "access denied"; guidance = "Check permissions and security policy on the source and destination parent. Access denied alone does not prove an ACL problem or identify a process; no elevation was attempted.";
+    } else if (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS) {
+        category = "destination occupied"; guidance = "Inspect the existing destination and journal ownership; do not remove or overwrite unknown content.";
+    }
+    QString resource = "unknown";
+    // One non-mutating sharing probe, no enumeration, waits or process termination.
+    // This is a later observation, not a replacement for the original error.
+    const auto probe = CreateFileW(reinterpret_cast<LPCWSTR>(nativeSource.utf16()), DELETE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    const DWORD probeError = probe == INVALID_HANDLE_VALUE ? GetLastError() : ERROR_SUCCESS;
+    if (probe != INVALID_HANDLE_VALUE) CloseHandle(probe);
+    if (probeError == ERROR_SHARING_VIOLATION) resource = source + " (subsequent DELETE-access probe: Windows error 32)";
+    require(false, QString("Cannot rename; preserve journal.\nOperation: MoveFileExW (no overwrite)\nPhase: %1\nSource: %2\nDestination: %3\nWindows error: %4\nNative message: %5\nCategory: %6\nBlocking resource: %7\nBlocking process: unknown\nGuidance: %8")
+        .arg(phase, source, destination).arg(error).arg(nativeMessage, category, resource, guidance));
 }
 QString configurationRoot() {
     const auto override = qEnvironmentVariable("ARTEST_SDK_CONFIG_ROOT");
@@ -236,7 +266,7 @@ void Transaction::recover() {
             require(cursor.size() == 4 && cursor.value("format") == "ARTestDev.RegistrationRecovery.1" && cursor.value("step") == "done" && QRegularExpression("^[0-9a-f]{32}$").match(cursor.value("token").toString()).hasMatch(), "Orphaned cursor; preserve evidence for inspection");
             const auto archived = journalPath_ + ".rolled-back." + cursor.value("token").toString();
             require(hash(read(archived)) == cursor.value("journalSha256"), "Recovery file changed");
-            move(cursorPath, cursorPath + ".done." + cursor.value("token").toString());
+            move(cursorPath, cursorPath + ".done." + cursor.value("token").toString(), "recovery/archive-cursor");
         }
         return;
     }
@@ -248,7 +278,7 @@ void Transaction::recover() {
         validateJournal(journal_, true);
     } else {
         validateJournal(journal_, false);
-        if (journal_.value("phase") == "committed") { move(journalPath_, journalPath_ + ".committed." + token); journal_ = {}; return; }
+        if (journal_.value("phase") == "committed") { move(journalPath_, journalPath_ + ".committed." + token, "committed/archive-journal"); journal_ = {}; return; }
         const auto ph = journal_.value("phase").toString();
         const bool promoted = ph == "writingState" || ph == "writingProfile" || (ph == "promoting" && QFileInfo::exists(catalog) && !QFileInfo::exists(c));
         cursor = {{"format", "ARTestDev.RegistrationRecovery.1"}, {"journalSha256", hash(bytes)}, {"step", promoted ? "unpromote" : "restore"}, {"token", token}}; save(cursorPath, cursor);
@@ -256,13 +286,13 @@ void Transaction::recover() {
     auto advance = [&](const QString &step) { cursor["step"] = step; save(cursorPath, cursor); };
     const auto previous = journal_.value("previousCatalogInventory").toObject(), next = journal_.value("candidateCatalogInventory").toObject();
     if (cursor.value("step") == "unpromote") {
-        if (QFileInfo::exists(catalog)) { require(!QFileInfo::exists(c) && inventory(catalog) == next, "Ambiguous rollback"); move(catalog, c); }
+        if (QFileInfo::exists(catalog)) { require(!QFileInfo::exists(c) && inventory(catalog) == next, "Ambiguous rollback"); move(catalog, c, "recovery/unpromote"); }
         else require(QFileInfo::exists(c) && inventory(c) == next, "Candidate missing during rollback");
         advance("restore");
     }
     if (cursor.value("step") == "restore") {
         if (journal_.value("hadCatalog").toBool()) {
-            if (QFileInfo::exists(backup)) { require(!QFileInfo::exists(catalog) && inventory(backup) == previous, "Ambiguous restoration"); move(backup, catalog); }
+            if (QFileInfo::exists(backup)) { require(!QFileInfo::exists(catalog) && inventory(backup) == previous, "Ambiguous restoration"); move(backup, catalog, "recovery/restore"); }
             else require(QFileInfo::exists(catalog) && inventory(catalog) == previous, "Cannot verify previous catalog");
         } else require(!QFileInfo::exists(catalog), "Foreign catalog during rollback");
         advance("files");
@@ -280,9 +310,18 @@ void Transaction::recover() {
         const auto path = record.value("path").toString();
         require(record.value("hadPrevious").toBool() ? QFileInfo::exists(path) && hash(read(path)) == record.value("previousSha256") : !QFileInfo::exists(path), "Selection restoration unconfirmed; preserve journal");
     }
-    move(journalPath_, journalPath_ + ".rolled-back." + token);
-    move(cursorPath, cursorPath + ".done." + token);
+    move(journalPath_, journalPath_ + ".rolled-back." + token, "recovery/archive-journal");
+    move(cursorPath, cursorPath + ".done." + token, "recovery/archive-cursor");
     journal_ = {};
+}
+QString Transaction::recoverAfterFailure(const QString &original) {
+    try {
+        recover();
+        return original + "\nRecovery finished; previous selection preserved unless a transaction was already committed. Evidence files are retained.";
+    } catch (const std::exception &e) {
+        return original + "\nRECOVERY REQUIRED: " + QString::fromUtf8(e.what())
+            + "\nPreserve the journal and files; do not delete locks/receipts or retry while another writer is active.";
+    }
 }
 void Transaction::stage(const QString &package, const QString &receipt, const QString &revision, const QString &extension, const QString &language) {
     require(!QFileInfo::exists(journalPath_), "Recovery pending");
@@ -304,7 +343,7 @@ void Transaction::stage(const QString &package, const QString &receipt, const QS
     }
     if (!active.isEmpty()) {
         require(!prior.isEmpty() && active == packageName && prior.value("packageName") == active && inventory(c + '/' + active) == prior.value("inventory").toObject(), "Identity collision or changed ownership; package is not replaced");
-        move(c + '/' + active, prefix + ".artest-retired-package." + token);
+        move(c + '/' + active, prefix + ".artest-retired-package." + token, "staging/retire-package");
     } else require(prior.isEmpty(), "State has no active package; inspection required");
     require(!QFileInfo::exists(c + '/' + packageName), "Folder name occupied by foreign files"); copy(package, c + '/' + packageName);
     const auto manifest = load(package + "/artest-extension.json"); require(manifest.value("extensionId") == extension, "Package identity differs from project");
@@ -320,8 +359,8 @@ void Transaction::stage(const QString &package, const QString &receipt, const QS
 }
 void Transaction::promote() {
     validateJournal(journal_, false);
-    phase("backingUp"); if (journal_.value("hadCatalog").toBool()) move(journal_.value("catalog").toString(), journal_.value("backup").toString());
-    phase("promoting"); move(candidate(), journal_.value("catalog").toString());
+    phase("backingUp"); if (journal_.value("hadCatalog").toBool()) move(journal_.value("catalog").toString(), journal_.value("backup").toString(), "backingUp");
+    phase("promoting"); move(candidate(), journal_.value("catalog").toString(), "promoting");
     phase("writingState"); const auto files = journal_.value("files").toObject(); putRecord(files.value("state").toObject(), false); putRecord(files.value("mapping").toObject(), false);
 }
 QString Transaction::commit() {

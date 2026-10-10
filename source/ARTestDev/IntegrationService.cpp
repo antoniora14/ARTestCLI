@@ -151,10 +151,7 @@ IntegrationResult integrate(IntegrationRequest r, Runner &run) {
         result.diagnostic = "Integrated and discovered in the installation. No Test plan was executed.\nDestination: " + result.target + "\nRevision: " + revision + (warning.isEmpty() ? QString() : "\n" + warning);
     } catch (const std::exception &e) {
         result.diagnostic = QString::fromUtf8(e.what());
-        if (transaction) {
-            try { transaction->recover(); result.diagnostic += "\nRecovery finished; previous selection preserved unless a transaction was already committed. Evidence files are retained."; }
-            catch (const std::exception &recovery) { result.diagnostic += "\nRECOVERY REQUIRED: " + QString::fromUtf8(recovery.what()) + "\nPreserve the journal and files; do not delete locks/receipts or retry while another writer is active."; }
-        }
+        if (transaction) result.diagnostic = transaction->recoverAfterFailure(result.diagnostic);
         result.diagnostic += "\nDestination: " + result.target + "\nRevision: " + result.revision;
     }
     return result;
