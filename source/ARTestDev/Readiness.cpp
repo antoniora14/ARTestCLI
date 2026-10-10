@@ -10,36 +10,36 @@ CheckResult parsePythonCheck(const ProcessResult &process) {
     CheckResult out;
     out.status = CheckStatus::Failed;
     if (process.status == ProcessResult::Status::TerminationUnconfirmed) {
-        out.diagnostics << QStringLiteral("Terminación de Python no confirmada; espere la salida observada antes de volver a comprobar.");
+        out.diagnostics << QStringLiteral("Python termination is unconfirmed; wait for observed exit before checking again.");
         return out;
     }
     if (process.status == ProcessResult::Status::Cancelled) {
         out.status = CheckStatus::Blocked;
-        out.diagnostics << QStringLiteral("Comprobación cancelada; no se considera correcta.");
+        out.diagnostics << QStringLiteral("Check cancelled; not considered successful.");
         return out;
     }
     QJsonParseError error;
     const QJsonDocument document = QJsonDocument::fromJson(process.output, &error);
     if (error.error != QJsonParseError::NoError || !document.isObject()) {
-        out.diagnostics << QStringLiteral("Python check no devolvió un informe JSON válido. %1").arg(process.detail);
+        out.diagnostics << QStringLiteral("Python check did not return a valid JSON report. %1").arg(process.detail);
         return out;
     }
     const QJsonObject report = document.object();
     if (report.value(QStringLiteral("operation")).toString() != QStringLiteral("check") ||
         !report.value(QStringLiteral("success")).isBool() || !report.value(QStringLiteral("diagnostics")).isArray()) {
-        out.diagnostics << QStringLiteral("Informe Python check incompatible; no se declara preparación completa.");
+        out.diagnostics << QStringLiteral("Incompatible Python check report; preparation is not considered complete.");
         return out;
     }
     const bool success = report.value(QStringLiteral("success")).toBool();
     bool missing = false;
     for (const QJsonValue &entry : report.value(QStringLiteral("diagnostics")).toArray()) {
-        if (!entry.isObject()) { out.diagnostics << QStringLiteral("Diagnóstico Python malformado."); continue; }
+        if (!entry.isObject()) { out.diagnostics << QStringLiteral("Malformed Python diagnostic."); continue; }
         const QJsonObject item = entry.toObject();
         const QString code = item.value(QStringLiteral("code")).toString();
         const QString field = item.value(QStringLiteral("field")).toString();
         const QString cause = item.value(QStringLiteral("cause")).toString();
         const QString correction = item.value(QStringLiteral("correction")).toString();
-        const QString line = QStringLiteral("%1 (%2): %3. Corrección: %4").arg(code, field, cause, correction);
+        const QString line = QStringLiteral("%1 (%2): %3. Correction: %4").arg(code, field, cause, correction);
         if (code.contains(QStringLiteral("MISSING")) || code.contains(QStringLiteral("INCOMPATIBLE"))) missing = true;
         if (code.startsWith(QStringLiteral("CLI_"))) out.targetDiagnostics << line;
         else out.diagnostics << line;
@@ -52,7 +52,7 @@ CheckResult parsePythonCheck(const ProcessResult &process) {
     } else {
         out.status = CheckStatus::Failed;
         if (out.diagnostics.isEmpty() && out.targetDiagnostics.isEmpty())
-            out.diagnostics << QStringLiteral("Python check falló o informó un resultado incompatible. %1").arg(process.detail);
+            out.diagnostics << QStringLiteral("Python check failed or reported an incompatible result. %1").arg(process.detail);
     }
     return out;
 }

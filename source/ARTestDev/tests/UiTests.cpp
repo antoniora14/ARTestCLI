@@ -146,7 +146,7 @@ private slots:
         QVERIFY(identity.open(QIODevice::ReadOnly)); QCOMPARE(identity.readAll(), identityBefore);
         QVERIFY(!missing.findChild<QPushButton *>("generate")->isEnabled());
         QVERIFY(missing.findChild<QPushButton *>("edit")->isEnabled());
-        QVERIFY(missing.findChild<QPlainTextEdit *>()->toPlainText().contains("Repare o reinstale"));
+        QVERIFY(missing.findChild<QPlainTextEdit *>()->toPlainText().contains("Repair or reinstall"));
     }
     void explicitPythonSelectionAndStaleProbe() {
         const QString staging = qEnvironmentVariable("ARTESTDEV_TEST_STAGING");
@@ -186,7 +186,7 @@ private slots:
             QVERIFY(!generate->isEnabled());
             QTRY_VERIFY_WITH_TIMEOUT(generate->isEnabled(), 60000);
             QCOMPARE(normalizedPath(python->currentText()), normalizedPath(compatible));
-            QVERIFY(diagnostics->toPlainText().contains("ensurepip compatible"));
+            QVERIFY(diagnostics->toPlainText().contains("Compatible CPython 3.13 Windows x64 with GIL, venv and ensurepip."));
 
             // Supersede a live compatible probe A -> B -> A before delivering its result.
             python->addItem(incompatible);
@@ -203,7 +203,7 @@ private slots:
             QVERIFY(!generate->isEnabled());
             QTRY_VERIFY_WITH_TIMEOUT(recheck->isEnabled(), 15000);
             disconnect(connection);
-            QVERIFY(diagnostics->toPlainText().contains("obsoleta descartada"));
+            QVERIFY(diagnostics->toPlainText().contains("Stale Python check discarded"));
             QVERIFY(!generate->isEnabled());
             QVERIFY(!QFileInfo::exists(workspace.path() + "/Python selection"));
             QCOMPARE(normalizedPath(python->currentText()), normalizedPath(compatible));

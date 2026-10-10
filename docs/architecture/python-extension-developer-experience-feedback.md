@@ -1,68 +1,65 @@
-# Experiencia de desarrollo de extensiones Python: ejercicio PicoScope
+# Python extension developer experience: PicoScope exercise
 
-> Disposición registrada el 2026-09-13: este archivo se conserva en ARTestCLI como
-> feedback histórico del ejercicio de soporte. El alcance inicial aprobado es
+> Disposition recorded on 2026-09-13: ARTestCLI retains this file as historical
+> feedback from the support exercise. The approved initial scope is
 > **PY-DX-01 — Python Developer Experience: create, prepare and run**.
-> Consulta el [roadmap vigente](roadmap-pre-dotnet.md) y el
+> See the [current roadmap](roadmap-pre-dotnet.md) and
 > [execution plan](../planning/py-dx-01-execution-plan.md).
-> Las observaciones, propuestas y referencias al estado de revisión que siguen
-> corresponden a la fecha original; no amplían el alcance aprobado.
+> Observations, proposals and review-status references below reflect their original
+> date and do not expand the approved scope.
 
-Fecha: 2026-09-11.
-Estado: observaciones y propuestas para discutir; no constituyen una decisión de arquitectura.
+Date: 2026-09-11.
+Status: observations and proposals for discussion, not an architecture decision.
 
-## Contexto y evidencia
+## Context and evidence
 
-Durante un ejercicio guiado de soporte se integró un PicoScope 2204A mediante
-Python 3.13 x64, ctypes y la API ps2000 del PicoSDK instalado en Windows.
-El usuario confirmó con la salida de ejecución que ARTest inicializó el driver,
-ejecutó el comando de identificación, verificó el modelo y cerró la conexión.
-La sesión terminó con un paso aprobado y código de salida 0.
-Esta evidencia cubre identificación y ciclo de vida, no adquisición de señales.
+A guided support exercise integrated a PicoScope 2204A using Python 3.13 x64, ctypes
+and the ps2000 API from PicoSDK installed on Windows. The user confirmed from execution
+output that ARTest initialized the driver, executed the identification command, checked
+the model and closed the connection. The session ended with one passed step and exit
+code 0. This evidence covers identification and lifecycle, not signal acquisition.
 
-El paquete contiene un driver y un comando. Ambos utilizan un único entorno
-preparado para el paquete. Lib/site-packages contiene el SDK y dependencias;
-Scripts contiene herramientas del entorno virtual. El recibo
-artest-environment.json registra la preparación y su integridad, mientras que
-python-environments.json asocia extensiones con recibos locales.
+The package contains a driver and a command sharing one prepared package environment.
+Lib/site-packages contains the SDK and dependencies; Scripts contains virtual environment
+tools. The artest-environment.json receipt records preparation and integrity, while
+python-environments.json associates extensions with local receipts.
 
-## Observación del usuario
+## User observation
 
-Los pasos manuales para generar el paquete, preparar el entorno y escribir su
-asociación resultan demasiado complejos para un desarrollador junior. El usuario
-cuestionó la arquitectura al encontrar Lib y Scripts por entorno y pidió
-conservar estas preguntas para una futura conversación con el arquitecto.
-Indicó expresamente que el ejercicio del instrumento debe continuar.
+Manual package generation, environment preparation and association writing are too
+complex for a junior developer. The user questioned the architecture after finding
+Lib and Scripts in each environment and asked to retain these questions for a future
+Architect discussion. The user explicitly requested that the instrument exercise
+continue.
 
-## Fricciones observadas
+## Observed friction
 
-- El desarrollador debe conocer package.py, el wheel del SDK, el archivo de
-  dependencias, el punto de entrada, las rutas de salida y el archivo de asociación.
-- Las rutas absolutas y las variables de PowerShell introducen carga de configuración.
-- Una ruta relativa de salida terminó en una ubicación distinta de la esperada
-  durante el tutorial; la causa no fue investigada.
-- Cada paquete independiente requiere actualmente su propio entorno preparado,
-  con posible duplicación de dependencias y consumo de disco.
-- Los cambios de código requieren generar un nuevo destino y preparar un entorno
-  correspondiente; el usuario termina administrando versiones de carpetas.
-- La dependencia externa PicoSDK debe estar instalada y su DLL de arquitectura
-  correcta debe localizarse explícitamente.
+- Developers must know package.py, the SDK wheel, dependency file, entry point, output
+  paths and association file.
+- Absolute paths and PowerShell variables add configuration burden.
+- A relative output path ended up somewhere unexpected during the tutorial; the cause
+  was not investigated.
+- Each independent package currently needs its own prepared environment, potentially
+  duplicating dependencies and consuming disk space.
+- Code changes require a new output destination and corresponding prepared environment,
+  leaving users to manage folder versions.
+- External PicoSDK must be installed and its DLL with the correct architecture located
+  explicitly.
 
-## Propuestas para evaluación
+## Proposals for evaluation
 
-Separar la experiencia de desarrollo de las decisiones de aislamiento y
-supervisión en ejecución. Mejorar la primera no exige por sí mismo sustituir IPC
-ni incrustar Python dentro del Engine.
+Separate developer experience from execution isolation/supervision decisions. Improving
+the former does not by itself require replacing IPC or embedding Python in Engine.
 
-Ofrecer una configuración de proyecto y herramientas que automaticen:
+Provide project configuration and tools to automate:
 
-1. Creación de un proyecto de extensión con ejemplos mínimos.
-2. Generación y validación de metadatos.
-3. Preparación del entorno y registro de su ubicación.
-4. Ejecución de un plan de prueba.
-5. Actualización de paquetes y gestión conservadora de versiones anteriores.
+1. Creating an extension project with minimal examples.
+2. Generating and validating metadata.
+3. Preparing the environment and registering its location.
+4. Executing a Test plan.
+5. Updating packages and conservatively managing previous versions.
 
-Ejemplo de interfaz deseada, no implementada ni comprometida:
+Desired interface example, neither implemented nor committed:
 
 ```text
 artest extension new Pico2204A --language python
@@ -70,39 +67,38 @@ artest extension build
 artest extension run PicoIdentity.json
 ```
 
-La simplificación debe conservar la validación de integridad y los errores de
-preparación; no debe depender de editar recibos o instalar dependencias durante
-una ejecución de pruebas.
+Simplification must preserve integrity validation and preparation errors; it must
+not depend on editing receipts or installing dependencies during test execution.
 
-## Preguntas para arquitectura
+## Architecture questions
 
-- ¿Cómo diferenciar el ciclo rápido de desarrollo de una distribución verificada?
-- ¿Dónde administra ARTest entornos, asociaciones y versiones, y cómo los limpia
-  sin eliminar datos ajenos o entornos en uso?
-- ¿Conviene mantener entornos por paquete o reutilizar entornos compatibles?
-  Evaluar conflictos de dependencias, actualización, aislamiento y ahorro de disco.
-- ¿Cómo declarar, localizar y verificar dependencias externas como PicoSDK?
-- ¿Cómo presentar errores por intérprete ausente, arquitectura incorrecta,
-  DLL faltante, dispositivo ocupado o fallo de preparación?
-- ¿Cómo garantizar que todas las rutas relativas se resuelvan de forma predecible?
-- ¿Qué responsabilidades debe asumir la CLI y cuáles una futura interfaz Studio?
+- How should the fast development cycle differ from a verified distribution?
+- Where should ARTest manage environments, associations and versions, and how should
+  it clean them without deleting foreign data or environments in use?
+- Should environments remain per-package or should compatible environments be reused?
+  Evaluate dependency conflicts, updates, isolation and disk savings.
+- How should external dependencies such as PicoSDK be declared, located and verified?
+- How should missing interpreters, wrong architecture, missing DLLs, busy devices and
+  preparation failures be presented?
+- How can all relative paths resolve predictably?
+- Which responsibilities belong to CLI and which to a future Studio interface?
 
-## Criterios sugeridos de mejora
+## Suggested improvement criteria
 
-- Un usuario nuevo puede crear y ejecutar una extensión siguiendo un flujo corto,
-  sin escribir manualmente asociaciones ni localizar el wheel del SDK.
-- Los cambios habituales de código no requieren elegir sufijos de carpetas.
-- El desarrollador puede inspeccionar las ubicaciones y dependencias administradas.
-- Los fallos muestran una causa concreta y una acción de recuperación.
-- El funcionamiento nativo sigue sin requerir Python.
+- A new user can create and run an extension through a short flow without manually
+  writing associations or locating the SDK wheel.
+- Ordinary code changes do not require choosing folder suffixes.
+- Developers can inspect managed locations and dependencies.
+- Failures show a specific cause and recovery action.
+- Native operation still requires no Python.
 
-## Seguimiento
+## Follow-up
 
-Continuar el driver y los comandos PicoScope. Próxima etapa propuesta:
-captura limitada del canal A y cálculo de mínimo, máximo y voltaje pico a pico.
-El usuario eligió usar el generador integrado del PicoScope. Se propone una
-señal senoidal de 1 kHz, 1 V pico a pico y offset de 0 V, conectada externamente
-al canal A. La conexión y la captura todavía no han sido verificadas.
+Continue PicoScope driver/commands. Proposed next step: bounded channel A acquisition
+and calculation of minimum, maximum and peak-to-peak voltage. The user chose the
+PicoScope's built-in generator. The proposed signal is a 1 kHz sine wave, 1 V peak to
+peak, 0 V offset, externally connected to channel A. Connection and acquisition have
+not yet been verified.
 
-Documento conservado localmente para una futura revisión. No se ha enviado al
-arquitecto ni se ha solicitado una modificación de arquitectura.
+Document retained locally for a future review. It has not been sent to the Architect
+and no architecture change has been requested.

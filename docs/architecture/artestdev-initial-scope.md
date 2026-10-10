@@ -13,7 +13,7 @@ DEV-01.4-B and DEV-01.5 are also ACCEPTED; see the
 [integration guide](../sdk/artestdev-dev01-5.md). DEV-01.6 is ACCEPTED on 2026-10-01; see the
 [Test plan execution guide](../sdk/artestdev-dev01-6.md). DEV-01.7 remains pending.
 The Architect previously resolved the SDK format blocker by
-authorizing private development staging; see [the delivery guide](../sdk/artestdev-dev01-2.md#dev-012-a--localización-automática-y-staging-privado).
+authorizing private development staging; see [the delivery guide](../sdk/artestdev-dev01-2.md#dev-012-a--automatic-resource-location-and-private-staging).
 PY-DX-01 remains accepted and closed.
 Position: after PY-DX-01, before C-03; C-03 and C-04 remain mandatory before .NET.
 Authority: [AGENTS.md](../../AGENTS.md), [sequencing](roadmap-pre-dotnet.md)

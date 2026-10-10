@@ -47,12 +47,12 @@ public:
         auto *projectRow = new QHBoxLayout;
         projectPath_ = new QLineEdit; projectPath_->setObjectName("inspectionProjectPath");
         projectPath_->setReadOnly(true);
-        auto *chooseProject = new QPushButton(QStringLiteral("Abrir proyecto…"));
+        auto *chooseProject = new QPushButton(QStringLiteral("Open project…"));
         projectRow->addWidget(projectPath_);
         projectRow->addWidget(chooseProject);
-        form->addRow(QStringLiteral("Proyecto"), projectRow);
+        form->addRow(QStringLiteral("Project"), projectRow);
         layout->addLayout(form);
-        summary_ = new QLabel(QStringLiteral("Seleccione un proyecto existente. Los recursos SDK se resuelven desde ARTestDev."));
+        summary_ = new QLabel(QStringLiteral("Select an existing project. SDK resources are located relative to ARTestDev."));
         summary_->setObjectName("inspectionSummary");
         summary_->setTextInteractionFlags(Qt::TextSelectableByMouse);
         layout->addWidget(summary_);
@@ -65,10 +65,10 @@ public:
                 for (const auto &message : diagnosticSnapshot_) clearedDiagnostics_.insert(message);
         });
         layout->addWidget(diagnostics_);
-        status_ = new QLabel(QStringLiteral("Listo para inspeccionar."));
+        status_ = new QLabel(QStringLiteral("Ready to inspect."));
         status_->setObjectName("inspectionStatus");
         layout->addWidget(status_);
-        recheck_ = new QPushButton(QStringLiteral("Volver a comprobar"));
+        recheck_ = new QPushButton(QStringLiteral("Check again"));
         recheck_->setObjectName("inspectionRecheck");
         recheck_->setEnabled(false);
         layout->addWidget(recheck_);
@@ -91,7 +91,7 @@ public:
         auto *integrateMenu = menuBar()->addMenu(QStringLiteral("Integrate"));
         cliAction_ = integrateMenu->addAction(QStringLiteral("To ARTestCLI"));
         cliAction_->setEnabled(false);
-        cliAction_->setStatusTip(QStringLiteral("Preparar, validar y registrar en una instalacion ARTestCLI seleccionada."));
+        cliAction_->setStatusTip(QStringLiteral("Prepare, validate and register in a selected ARTestCLI installation."));
         connect(cliAction_, &QAction::triggered, this, [this] {
             if (integrationActive_ || authoring_->busy() || !authoring_->currentProject().valid) return;
             IntegrationDialog dialog(authoring_->currentProject(), authoring_->selectedPython(), this);
@@ -103,7 +103,7 @@ public:
         });
         auto *studioAction = integrateMenu->addAction(QStringLiteral("To ARTestStudio"));
         studioAction->setEnabled(false);
-        studioAction->setStatusTip(QStringLiteral("Integración futura; sin acciones disponibles."));
+        studioAction->setStatusTip(QStringLiteral("Future integration; no actions available."));
         runAction_ = projectMenu->addAction(QStringLiteral("Run Test plan"));
         runAction_->setEnabled(false);
         connect(runAction_, &QAction::triggered, this, [this] {
@@ -120,8 +120,8 @@ public:
         connect(about, &QAction::triggered, this, [this] {
             QMessageBox::about(this, QStringLiteral("About ARTestDev"),
                 QStringLiteral("ARTestDev\nThe Art of Testing\n\n"
-                               "Herramienta para crear y editar proyectos de drivers y comandos Python/C++.\n"
-                               "Integrate → To ARTestCLI prepara, valida y registra sin ejecutar Test plans."));
+                               "Tool for creating and editing Python/C++ driver and command projects.\n"
+                               "Integrate → To ARTestCLI prepares, validates and registers without executing Test plans."));
         });
         menuBar()->hide();
         connect(pages_, &QStackedWidget::currentChanged, this, [this](int page) {
@@ -143,7 +143,7 @@ public:
         });
         connect(authoring_, &AuthoringWidget::busyChanged, this, [this] { updateNavigation(); });
         connect(chooseProject, &QPushButton::clicked, this, [this] {
-            const QString folder = QFileDialog::getExistingDirectory(this, QStringLiteral("Abrir proyecto existente"));
+            const QString folder = QFileDialog::getExistingDirectory(this, QStringLiteral("Open existing project"));
             if (!folder.isEmpty()) openProject(folder);
         });
         connect(recheck_, &QPushButton::clicked, this, [this] {
@@ -185,7 +185,7 @@ public:
         process_.cancel();
         project_ = {};
         projectPath_->setText(path);
-        status_->setText(QStringLiteral("Inspeccionando proyecto…"));
+        status_->setText(QStringLiteral("Inspecting project…"));
         recheck_->setEnabled(false);
         projectWatcher_.setFuture(QtConcurrent::run([path] { return inspectProject(path); }));
         updateNavigation();
@@ -196,7 +196,7 @@ public:
         process_.cancel();
         kit_ = {};
 
-        status_->setText(QStringLiteral("Verificando inventario del kit…"));
+        status_->setText(QStringLiteral("Verifying kit inventory…"));
         recheck_->setEnabled(false);
         kitWatcher_.setFuture(QtConcurrent::run([] { return installedSdk(); }));
         updateNavigation();
@@ -204,7 +204,7 @@ public:
 protected:
     void closeEvent(QCloseEvent *event) override {
         if (integrationActive_ || !authoring_->canClose() || projectWatcher_.isRunning() || kitWatcher_.isRunning()) {
-            statusBar()->showMessage(QStringLiteral("Espere a que termine la operación antes de cerrar ARTestDev."));
+            statusBar()->showMessage(QStringLiteral("Wait for the operation to finish before closing ARTestDev."));
             event->ignore();
         } else event->accept();
     }
@@ -221,48 +221,48 @@ private:
         updateNavigation();
         const QString tool = project_.language == QStringLiteral("cpp") ? project_.msbuild : project_.python;
         QStringList summary;
-        if (projectPath_->text().isEmpty()) summary << QStringLiteral("Proyecto: sin seleccionar.");
-        else if (project_.name.isEmpty()) summary << QStringLiteral("Proyecto: no reconocido.");
-        else summary << QStringLiteral("%1 | %2 | %3 | extensión %4")
+        if (projectPath_->text().isEmpty()) summary << QStringLiteral("Project: not selected.");
+        else if (project_.name.isEmpty()) summary << QStringLiteral("Project: not recognized.");
+        else summary << QStringLiteral("%1 | %2 | %3 | extension %4")
             .arg(project_.name, project_.language, project_.variant, project_.extensionId);
 
-        if (kit_.version.isEmpty()) summary << QStringLiteral("Kit: no reconocido.");
-        else summary << QStringLiteral("Kit %1 | SDK nativo %2").arg(kit_.version, kit_.nativeSdk);
-        if (!tool.isEmpty()) summary << QStringLiteral("Herramienta local: %1").arg(tool);
+        if (kit_.version.isEmpty()) summary << QStringLiteral("Kit: not recognized.");
+        else summary << QStringLiteral("Kit %1 | native SDK %2").arg(kit_.version, kit_.nativeSdk);
+        if (!tool.isEmpty()) summary << QStringLiteral("Local tool: %1").arg(tool);
         summary_->setText(summary.join('\n'));
         QStringList lines = project_.diagnostics;
         lines.append(project_.presentation);
         lines.append(kit_.diagnostics);
         for (const QString &item : project_.prerequisites)
-            lines << QStringLiteral("Prerrequisito de autoría: %1").arg(item);
+            lines << QStringLiteral("Authoring prerequisite: %1").arg(item);
         for (const QString &item : project_.targetDiagnostics)
-            lines << QStringLiteral("ARTestCLI (instalación separada): %1").arg(item);
+            lines << QStringLiteral("ARTestCLI (separate installation): %1").arg(item);
         if (project_.valid)
-            lines << QStringLiteral("ARTestCLI: la instalación destino no se valida en DEV-01.1 y no es necesaria para abrir el proyecto.");
+            lines << QStringLiteral("ARTestCLI: opening a project does not validate or require the destination installation.");
         if (project_.valid && kit_.valid)
-            lines << QStringLiteral("Configuración portable e inventario local válidos; las herramientas y el destino se comprueban por separado.");
+            lines << QStringLiteral("Portable configuration and local inventory are valid; tools and destination are checked separately.");
         const CheckResult &check = check_.result();
         if (project_.language == QStringLiteral("python")) {
             switch (check.status) {
-            case CheckStatus::Pending: lines << QStringLiteral("Python check: comprobación pendiente; no se ha preparado el entorno."); break;
-            case CheckStatus::Ready: lines << QStringLiteral("Python check: correcto (sólo lectura). No se ha preparado el entorno."); break;
-            case CheckStatus::Missing: lines << QStringLiteral("Python check: prerrequisito faltante o incompatible."); break;
-            case CheckStatus::Failed: lines << QStringLiteral("Python check: falló; no se considera listo."); break;
-            case CheckStatus::Blocked: lines << QStringLiteral("Python check: bloqueado; espere o vuelva a comprobar manualmente."); break;
-            case CheckStatus::NotRequired: lines << QStringLiteral("Python check: aún no comprobado."); break;
+            case CheckStatus::Pending: lines << QStringLiteral("Python check: pending; the environment has not been prepared."); break;
+            case CheckStatus::Ready: lines << QStringLiteral("Python check: successful (read-only). The environment has not been prepared."); break;
+            case CheckStatus::Missing: lines << QStringLiteral("Python check: missing or incompatible prerequisite."); break;
+            case CheckStatus::Failed: lines << QStringLiteral("Python check: failed; not ready."); break;
+            case CheckStatus::Blocked: lines << QStringLiteral("Python check: blocked; wait or check again manually."); break;
+            case CheckStatus::NotRequired: lines << QStringLiteral("Python check: not checked yet."); break;
             }
             lines.append(check.diagnostics);
             for (const QString &item : check.targetDiagnostics)
-                lines << QStringLiteral("ARTestCLI (instalación separada): %1").arg(item);
+                lines << QStringLiteral("ARTestCLI (separate installation): %1").arg(item);
         } else if (project_.language == QStringLiteral("cpp")) {
-            lines << QStringLiteral("Python: no requerido para inspeccionar este proyecto C++.");
+            lines << QStringLiteral("Python is not required to inspect this C++ project.");
             if (project_.prerequisites.isEmpty() && !project_.msbuild.isEmpty())
-                lines << QStringLiteral("MSBuild encontrado; el compilador C++, toolset y Windows SDK aún no se verifican para construir.");
+                lines << QStringLiteral("MSBuild found; the C++ compiler, toolset and Windows SDK have not yet been verified for building.");
         }
         if (lines.isEmpty()) {
-            if (projectPath_->text().isEmpty()) lines << QStringLiteral("Kit válido. Seleccione un proyecto existente para continuar.");
+            if (projectPath_->text().isEmpty()) lines << QStringLiteral("Valid kit. Select an existing project to continue.");
 
-            else if (project_.valid && kit_.valid) lines << QStringLiteral("Configuración e inventario válidos para inspección.");
+            else if (project_.valid && kit_.valid) lines << QStringLiteral("Configuration and inventory are valid for inspection.");
         }
         diagnosticSnapshot_ = lines;
         QStringList visible;
@@ -272,25 +272,25 @@ private:
             const QSignalBlocker rendering(diagnostics_);
             diagnostics_->setPlainText(visible.join(QStringLiteral("\n\n")));
         }
-        if (process_.terminationUnconfirmed()) status_->setText(QStringLiteral("Terminación no confirmada; nueva comprobación bloqueada."));
-        else if (process_.busy()) status_->setText(QStringLiteral("Comprobación en curso; interfaz disponible."));
-        else status_->setText(QStringLiteral("Inspección terminada."));
+        if (process_.terminationUnconfirmed()) status_->setText(QStringLiteral("Termination unconfirmed; another check is blocked."));
+        else if (process_.busy()) status_->setText(QStringLiteral("Check in progress; the interface remains available."));
+        else status_->setText(QStringLiteral("Inspection finished."));
         recheck_->setEnabled(!process_.busy() && !projectWatcher_.isRunning() && !kitWatcher_.isRunning() &&
                              !projectPath_->text().isEmpty());
     }
     void checkPython() {
         if (project_.language != QStringLiteral("python") || project_.root.isEmpty()) return;
         if (!project_.valid || !kit_.valid) {
-            check_.set(CheckStatus::Blocked, {QStringLiteral("Abra un proyecto portable válido. Si faltan recursos SDK, repare o reinstale ARTestDev y vuelva a comprobar.")});
+            check_.set(CheckStatus::Blocked, {QStringLiteral("Open a valid portable project. If SDK resources are missing, repair or reinstall ARTestDev and check again.")});
         } else if (!QFileInfo(project_.python).isExecutable()) {
-            check_.set(CheckStatus::Missing, {QStringLiteral("Falta Python compatible: instale CPython 3.13 Windows x64 con GIL y configure su ruta local; después pulse Volver a comprobar.")});
+            check_.set(CheckStatus::Missing, {QStringLiteral("Compatible Python is missing: install CPython 3.13 Windows x64 with GIL and configure its local path, then click Check again.")});
         } else if (process_.busy()) {
-            check_.set(CheckStatus::Blocked, {QStringLiteral("El proceso anterior aún no ha terminado; espere y pulse Volver a comprobar.")});
+            check_.set(CheckStatus::Blocked, {QStringLiteral("The previous process has not exited yet; wait and click Check again.")});
         } else {
             const quint64 token = check_.begin();
             if (process_.start(project_.python, {QStringLiteral("-I"), QStringLiteral("-B"), kit_.projectTool,
                                                  QStringLiteral("check"), project_.root}, 30000)) activeRun_ = token;
-            else check_.set(CheckStatus::Blocked, {QStringLiteral("No se pudo iniciar otra comprobación. Pulse Volver a comprobar después.")});
+            else check_.set(CheckStatus::Blocked, {QStringLiteral("Could not start another check. Click Check again later.")});
         }
         updateView();
     }

@@ -42,18 +42,18 @@ bool under(const QString &path, const QString &root) {
     return path.compare(root, Qt::CaseInsensitive) == 0 || path.startsWith(root + '/', Qt::CaseInsensitive);
 }
 QString read(const QString &path) {
-    require(ordinaryPath(path), QStringLiteral("Reparse point no permitido: %1").arg(path));
+    require(ordinaryPath(path), QStringLiteral("Reparse point not allowed: %1").arg(path));
     QFile file(path);
     require(file.open(QIODevice::ReadOnly) && file.size() <= 2 * 1024 * 1024,
-            QStringLiteral("No se puede leer el recurso (máximo 2 MiB): %1").arg(path));
+            QStringLiteral("Cannot read resource (maximum 2 MiB): %1").arg(path));
     return QString::fromUtf8(file.readAll());
 }
 void write(const QString &path, const QString &text) {
-    require(ordinaryPath(path), QStringLiteral("Destino con reparse point: %1").arg(path));
+    require(ordinaryPath(path), QStringLiteral("Destination contains a reparse point: %1").arg(path));
     QFile file(path);
-    require(file.open(QIODevice::WriteOnly | QIODevice::Truncate), QStringLiteral("No se puede escribir: %1").arg(path));
+    require(file.open(QIODevice::WriteOnly | QIODevice::Truncate), QStringLiteral("Cannot write: %1").arg(path));
     const QByteArray bytes = text.toUtf8();
-    require(file.write(bytes) == bytes.size() && file.flush(), QStringLiteral("Escritura incompleta: %1").arg(path));
+    require(file.write(bytes) == bytes.size() && file.flush(), QStringLiteral("Incomplete write: %1").arg(path));
 }
 void json(const QString &path, const QJsonObject &value) {
     write(path, QString::fromUtf8(QJsonDocument(value).toJson()));
@@ -72,8 +72,8 @@ QString slug(const QString &name) {
     return result;
 }
 void copyTemplate(const QString &source, const QString &destination) {
-    require(ordinaryPath(source) && QFileInfo(source).isDir(), QStringLiteral("Plantilla ausente o con enlaces: %1").arg(source));
-    require(QDir().mkdir(destination), QStringLiteral("No se puede crear el directorio temporal: %1").arg(destination));
+    require(ordinaryPath(source) && QFileInfo(source).isDir(), QStringLiteral("Template missing or containing links: %1").arg(source));
+    require(QDir().mkdir(destination), QStringLiteral("Cannot create temporary directory: %1").arg(destination));
     QDirIterator it(source, QDir::Files | QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
                     QDirIterator::Subdirectories);
     int count = 0;
@@ -82,20 +82,20 @@ void copyTemplate(const QString &source, const QString &destination) {
         const QString path = it.next();
         const QFileInfo info(path);
         require(++count <= 256 && (size += info.size()) <= 8 * 1024 * 1024 && ordinaryPath(path),
-                QStringLiteral("Plantilla con enlaces o demasiado grande: %1").arg(source));
+                QStringLiteral("Template contains links or is too large: %1").arg(source));
         const QString target = destination + '/' + QDir(source).relativeFilePath(path);
-        require(info.isDir() ? QDir().mkdir(target) : QFile::copy(path, target), QStringLiteral("No se puede copiar: %1").arg(path));
+        require(info.isDir() ? QDir().mkdir(target) : QFile::copy(path, target), QStringLiteral("Cannot copy: %1").arg(path));
         if (info.isFile()) QFile::setPermissions(target, QFile::permissions(target) | QFileDevice::WriteOwner);
     }
 }
 void replace(QString &text, const QString &from, const QString &to) {
-    require(text.contains(from), QStringLiteral("Plantilla incompatible: falta %1").arg(from));
+    require(text.contains(from), QStringLiteral("Incompatible template: missing %1").arg(from));
     text.replace(from, to);
 }
 void removeRegistration(QString &text, const QString &kind) {
     const qsizetype begin = text.indexOf(QStringLiteral("    extension.Add") + kind);
     const qsizetype end = text.indexOf(QStringLiteral("    });"), begin);
-    require(begin >= 0 && end > begin, QStringLiteral("Registro de plantilla incompatible: %1").arg(kind));
+    require(begin >= 0 && end > begin, QStringLiteral("Incompatible template registration: %1").arg(kind));
     text.remove(begin, end + 7 - begin);
 }
 QString driverId(const Creation &c) { return c.request.driverId; }
@@ -109,7 +109,7 @@ void replaceIdentities(QString &text, const QMap<QString, QString> &identities) 
     QMap<QString, QString> replacements;
     for (auto it = identities.cbegin(); it != identities.cend(); ++it) {
         const QString token = literal(it.key());
-        require(text.contains(token), QStringLiteral("Plantilla incompatible: falta %1").arg(it.key()));
+        require(text.contains(token), QStringLiteral("Incompatible template: missing %1").arg(it.key()));
         tokens << QRegularExpression::escape(token);
         replacements.insert(token, literal(it.value()));
     }
@@ -133,7 +133,7 @@ void displayName(QString &text, const QString &owner, const QString &prefix, con
     const qsizetype field = text.indexOf(prefix, component);
     const qsizetype begin = field + prefix.size() - 1;
     const qsizetype end = text.indexOf('"', begin + 1);
-    require(component >= 0 && field > component && end > begin, QStringLiteral("Nombre de componente ausente en la plantilla."));
+    require(component >= 0 && field > component && end > begin, QStringLiteral("Component name missing from template."));
     text.replace(begin, end - begin + 1, literal(name));
 }
 QString contractId(const Creation &c) {
@@ -169,7 +169,7 @@ void nativeProject(Creation &c) {
         removeRegistration(definition, driver ? QStringLiteral("Command") : QStringLiteral("Driver"));
         project.remove(QRegularExpression(QStringLiteral("[ \\t]*<ClInclude Include=\"") + QRegularExpression::escape(header) + QStringLiteral("\" />\\r?\\n")));
         project.remove(QRegularExpression(QStringLiteral("[ \\t]*<None Include=\"MultipleInstruments.json\" />\\r?\\n")));
-        require(QFile::remove(root + '/' + header) && QFile::remove(root + QStringLiteral("/MultipleInstruments.json")), QStringLiteral("No se pudo adaptar la variante nativa."));
+        require(QFile::remove(root + '/' + header) && QFile::remove(root + QStringLiteral("/MultipleInstruments.json")), QStringLiteral("Could not adapt the native variant."));
     }
     if (driver) {
         identities.insert(QStringLiteral("com.example.artest.driver.sim-value-source"), driverId(c));
@@ -198,7 +198,7 @@ void nativeProject(Creation &c) {
         write(root + QStringLiteral("/MultipleInstruments.json"), multiple);
     }
     write(root + '/' + c.projectFile, project);
-    if (c.projectFile != oldName) require(QFile::remove(root + '/' + oldName), QStringLiteral("No se pudo renombrar el proyecto."));
+    if (c.projectFile != oldName) require(QFile::remove(root + '/' + oldName), QStringLiteral("Could not rename the project."));
     QString props;
     QXmlStreamWriter xml(&props);
     xml.writeStartElement(QStringLiteral("Project")); xml.writeStartElement(QStringLiteral("PropertyGroup"));
@@ -246,7 +246,7 @@ void pythonVariant(const Creation &c) {
     }
     initializeAuthoringResources();
     QFile resource(c.request.variant == QStringLiteral("driver-only") ? QStringLiteral(":/authoring/driver.py.in") : QStringLiteral(":/authoring/command.py.in"));
-    require(resource.open(QIODevice::ReadOnly), QStringLiteral("Falta recurso de variante Python."));
+    require(resource.open(QIODevice::ReadOnly), QStringLiteral("Python variant resource is missing."));
     QString text = QString::fromUtf8(resource.readAll());
     text.replace(QStringLiteral("@EXTENSION@"), c.extensionId).replace(QStringLiteral("@DRIVER@"), driverId(c))
         .replace(QStringLiteral("@COMMAND@"), commandId(c)).replace(QStringLiteral("@CONTRACT@"), contractId(c));
@@ -300,35 +300,35 @@ QStringList validateForm(const CreateRequest &r) {
         return !name.trimmed().isEmpty() && name.size() <= 80 && !slug(name).isEmpty() &&
             !name.contains(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")));
     };
-    if (!nameValid(r.name)) errors << QStringLiteral("Nombre de proyecto: la normalización debe contener letras o números ASCII.");
+    if (!nameValid(r.name)) errors << QStringLiteral("Project name: normalization must contain ASCII letters or digits.");
     if (r.variant != QStringLiteral("command-only")) {
         ids << driver;
-        if (!nameValid(r.driverName)) errors << QStringLiteral("Nombre del driver vacío o no normalizable (máximo 80 caracteres).");
+        if (!nameValid(r.driverName)) errors << QStringLiteral("Driver name is empty or cannot be normalized (maximum 80 characters).");
     }
     if (r.variant != QStringLiteral("driver-only")) {
         ids << command;
-        if (!nameValid(r.commandName)) errors << QStringLiteral("Nombre del comando vacío o no normalizable (máximo 80 caracteres).");
+        if (!nameValid(r.commandName)) errors << QStringLiteral("Command name is empty or cannot be normalized (maximum 80 characters).");
     }
     for (const QString &id : ids)
-        if (!stable.match(id).hasMatch()) errors << QStringLiteral("ID inválido: %1. Use minúsculas ASCII y segmentos separados por punto o guion.").arg(id);
+        if (!stable.match(id).hasMatch()) errors << QStringLiteral("Invalid ID: %1. Use lowercase ASCII and segments separated by dots or hyphens.").arg(id);
     QStringList distinct = ids; distinct.removeDuplicates();
-    if (distinct.size() != ids.size()) errors << QStringLiteral("Los IDs de extensión, driver y comando deben ser distintos.");
+    if (distinct.size() != ids.size()) errors << QStringLiteral("Extension, driver and command IDs must be distinct.");
     const QRegularExpression invalid(QStringLiteral("[<>:\"/\\\\|?*\\x00-\\x1f]"));
     const QRegularExpression reserved(QStringLiteral("^(con|prn|aux|nul|clock\\$|com[1-9]|lpt[1-9])(?:\\.|$)"), QRegularExpression::CaseInsensitiveOption);
     if (r.name.isEmpty() || r.name.size() > 80 || r.name != r.name.trimmed() || r.name.endsWith('.') ||
         invalid.match(r.name).hasMatch() || reserved.match(r.name).hasMatch())
-        errors << QStringLiteral("Nombre: use un nombre de carpeta válido de 1–80 caracteres, sin espacios extremos ni nombres reservados.");
-    if (r.language != QStringLiteral("cpp") && r.language != QStringLiteral("python")) errors << QStringLiteral("Seleccione Python o C++.");
-    if (!QStringList{QStringLiteral("driver-command"), QStringLiteral("driver-only"), QStringLiteral("command-only")}.contains(r.variant)) errors << QStringLiteral("Seleccione una variante válida.");
+        errors << QStringLiteral("Name: use a valid folder name of 1–80 characters, without leading/trailing spaces or reserved names.");
+    if (r.language != QStringLiteral("cpp") && r.language != QStringLiteral("python")) errors << QStringLiteral("Select Python or C++.");
+    if (!QStringList{QStringLiteral("driver-command"), QStringLiteral("driver-only"), QStringLiteral("command-only")}.contains(r.variant)) errors << QStringLiteral("Select a valid variant.");
     const QString workspace = QDir::cleanPath(QDir::fromNativeSeparators(r.workspace));
-    if (!ordinaryPath(workspace)) errors << QStringLiteral("Workspace: use una ruta absoluta local sin reparse points.");
+    if (!ordinaryPath(workspace)) errors << QStringLiteral("Workspace: use an absolute local path without reparse points.");
     if (under(workspace, QDir::cleanPath(r.kit.root)) || under(QDir::cleanPath(r.kit.root), workspace))
-        errors << QStringLiteral("Mantenga el workspace separado de la instalación SDK (sin directorios anidados).");
+        errors << QStringLiteral("Keep the workspace separate from the SDK installation (no nested directories).");
     const QString destination = workspace + '/' + r.name;
-    if (QFileInfo::exists(destination)) errors << QStringLiteral("El destino ya existe; elija otro nombre. No se reemplaza contenido.");
+    if (QFileInfo::exists(destination)) errors << QStringLiteral("The destination already exists; choose another name. Existing content is not replaced.");
     if (ordinaryPath(workspace) && QFileInfo(workspace).isDir()) {
         const auto directories = QDir(workspace).entryList(QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot);
-        if (directories.size() > 1024) errors << QStringLiteral("Workspace con demasiados directorios para comprobar IDs locales (máximo 1024).");
+        if (directories.size() > 1024) errors << QStringLiteral("Workspace has too many directories to check local IDs (maximum 1024).");
         else for (const QString &directory : directories) {
             const QString config = workspace + '/' + directory + QStringLiteral("/artest-sdk-project.json");
             if (!QFileInfo::exists(config)) continue;
@@ -336,24 +336,24 @@ QStringList validateForm(const CreateRequest &r) {
                 QJsonParseError parse;
                 const auto document = QJsonDocument::fromJson(read(config).toUtf8(), &parse);
                 require(parse.error == QJsonParseError::NoError && document.isObject() && !document.object().isEmpty(),
-                        QStringLiteral("Configuración local corrupta: %1. No se pudo completar la comprobación de IDs.").arg(config));
+                        QStringLiteral("Corrupt local configuration: %1. Could not complete the ID check.").arg(config));
                 const auto existing = document.object();
                 for (const auto &key : {"extensionId", "driverId", "commandId"}) {
                     const QString id = existing.value(QLatin1String(key)).toString();
-                    if (!id.isEmpty() && ids.contains(id)) errors << QStringLiteral("ID local duplicado: %1 en %2. Elija otro ID o workspace.").arg(id, config);
+                    if (!id.isEmpty() && ids.contains(id)) errors << QStringLiteral("Duplicate local ID: %1 in %2. Choose another ID or workspace.").arg(id, config);
                 }
             } catch (const std::exception &error) { errors << QString::fromUtf8(error.what()); }
         }
     }
-    if (destination.size() > 190) errors << QStringLiteral("Acorte workspace/nombre: el starter MSBuild requiere margen para sus rutas de salida.");
-    if (!r.kit.valid) errors << QStringLiteral("Recursos SDK no disponibles. Repare o reinstale ARTestDev y vuelva a comprobar.");
+    if (destination.size() > 190) errors << QStringLiteral("Shorten the workspace/name: the MSBuild starter needs room for its output paths.");
+    if (!r.kit.valid) errors << QStringLiteral("SDK resources unavailable. Repair or reinstall ARTestDev and check again.");
     if (r.kit.valid) {
         const QString resource = r.language == QStringLiteral("cpp") ? r.kit.nativeSdk + QStringLiteral("/templates/ARTestExtension/ARTestExtensionStarter.vcxproj")
             : QFileInfo(r.kit.projectTool).absolutePath() + QStringLiteral("/../templates/minimal/artest-project.json");
-        if (!QFileInfo(resource).isFile()) errors << QStringLiteral("Faltan los recursos de generación: %1. Repare o reinstale ARTestDev y vuelva a comprobar.").arg(resource);
+        if (!QFileInfo(resource).isFile()) errors << QStringLiteral("Generation resources are missing: %1. Repair or reinstall ARTestDev and check again.").arg(resource);
     }
     if (r.language == QStringLiteral("cpp") && r.kit.nativeSdk.contains(QRegularExpression(QStringLiteral("[$%;]"))))
-        errors << QStringLiteral("Ruta SDK no compatible con propiedades MSBuild: evite $, % y ;.");
+        errors << QStringLiteral("SDK path is incompatible with MSBuild properties: avoid $, % and ;.");
     return errors;
 }
 Creation beginCreation(const CreateRequest &request) {
@@ -372,9 +372,9 @@ Creation beginCreation(const CreateRequest &request) {
         c.request.kit = request.kit.origin == Kit::Origin::DevelopmentStaging
             ? inspectStagingExecutable(request.kit.root + QStringLiteral("/ARTestDev.exe")) : inspectKit(request.kit.root);
         require(c.request.kit.valid, c.request.kit.diagnostics.join('\n'));
-        require(QDir().mkpath(c.request.workspace) && ordinaryPath(c.request.workspace), QStringLiteral("No se puede crear el workspace. Seleccione una carpeta con permiso de escritura."));
+        require(QDir().mkpath(c.request.workspace) && ordinaryPath(c.request.workspace), QStringLiteral("Cannot create the workspace. Select a writable folder."));
         c.staging = c.request.workspace + QStringLiteral("/.artest-new-") + QUuid::createUuid().toString(QUuid::Id128);
-        require(QDir().mkdir(c.staging), QStringLiteral("No se puede reservar el destino temporal; revise los permisos."));
+        require(QDir().mkdir(c.staging), QStringLiteral("Cannot reserve the temporary destination; check permissions."));
         if (request.language == QStringLiteral("cpp")) nativeProject(c);
         QJsonArray proposed;
         if (c.request.variant != "command-only") proposed.append(QJsonObject{{"kind", "instrumentDriver"}, {"typeId", c.request.driverId}, {"displayName", c.request.driverName}});
@@ -403,48 +403,48 @@ Creation finishCreation(Creation c) {
     c.success = false;
     try {
         const QString root = c.staging + QStringLiteral("/project");
-        require(ordinaryPath(root) && under(root, c.request.workspace), QStringLiteral("Destino temporal inseguro."));
+        require(ordinaryPath(root) && under(root, c.request.workspace), QStringLiteral("Unsafe temporary destination."));
         if (c.request.language == QStringLiteral("python")) pythonVariant(c);
         applyManagedAuthoring(c);
         planAndConfig(c);
         write(root + QStringLiteral("/GENERATE-EDIT.md"), QStringLiteral(
-            "# %1\n\nAbra este proyecto con Edit en ARTestDev. Edite %2.\n\n"
-            "Generate sólo crea fuentes, configuración y Test plan; no prepara ni ejecuta.\n"
-            "La integración y el build nativo sin PowerShell están pendientes de las siguientes entregas.\n"
-            "No siga los comandos de build/registro del README histórico para este flujo DEV-01.2.\n")
+            "# %1\n\nOpen this project with Edit in ARTestDev. Edit %2.\n\n"
+            "Generate only creates sources, configuration and a Test plan; it does not prepare or execute.\n"
+            "Use Integrate to ARTestCLI with a separate compatible installation.\n"
+            "Use the ARTestDev GUI for this workflow rather than the historical README build/registration commands.\n")
             .arg(c.request.name, c.request.language == QStringLiteral("python") ? QStringLiteral("src/extension.py") :
                  c.request.variant == QStringLiteral("driver-only") ? QStringLiteral("SimulatedValueSource.h") :
-                 c.request.variant == QStringLiteral("command-only") ? QStringLiteral("ReadValueCommand.h") : QStringLiteral("SimulatedValueSource.h y ReadValueCommand.h")));
+                 c.request.variant == QStringLiteral("command-only") ? QStringLiteral("ReadValueCommand.h") : QStringLiteral("SimulatedValueSource.h and ReadValueCommand.h")));
         if (c.request.language == QStringLiteral("cpp") && QFileInfo::exists(c.request.kit.root + QStringLiteral("/ARTestDevNative.exe"))) {
             write(root + QStringLiteral("/GENERATE-EDIT.md"), QStringLiteral(
-                "# %1\n\nAbra %2 en Visual Studio y seleccione Debug o Release | x64.\n"
-                "Build produce DLL, metadatos y schemas en .artest/native/<config>/current/package.\n"
-                "No requiere Python, PowerShell ni runtime ARTest. Los resultados están compilados;\n"
-                "la validación contra una instalación CLI separada es posterior y no registra.\n"
-                "Cambios de fuentes/SDK/configuración requieren Build explícito en Visual Studio.\n"
-                "No siga los comandos de publicación del README histórico para este proyecto.\n"
-                "No borre journals o resultados anteriores para resolver fallos de ownership.\n").arg(c.request.name, c.projectFile));
+                "# %1\n\nOpen %2 in Visual Studio and select Debug or Release | x64.\n"
+                "Build produces the DLL, metadata and schemas in .artest/native/<config>/current/package.\n"
+                "It does not require Python, PowerShell or the ARTest runtime. Outputs are compiled;\n"
+                "validation against a separate CLI installation happens later and does not register.\n"
+                "Source/SDK/configuration changes require an explicit Build in Visual Studio.\n"
+                "Do not follow the historical README publication commands for this project.\n"
+                "Do not delete journals or previous outputs to resolve ownership failures.\n").arg(c.request.name, c.projectFile));
         }
         const QString guide = root + QStringLiteral("/GENERATE-EDIT.md");
         write(guide, read(guide) + QStringLiteral(
-            "\nLos IDs se fijaron en Generate y no se recalculan al abrir, editar o construir.\n"
-            "Los nombres personalizados no implementan comportamiento: esta plantilla simula/lee valores, no enciende equipos.\n"
-            "Las colisiones con una instalación se comprobarán en DEV-01.5.\n"));
+            "\nIDs were fixed during Generate and are not recalculated when opening, editing or building.\n"
+            "Custom names do not implement behavior: this template simulates/reads values; it does not power on equipment.\n"
+            "Collisions with an installation are checked during Integrate.\n"));
         if (c.request.kit.origin == Kit::Origin::DevelopmentStaging) {
             write(guide, read(guide) + QStringLiteral(
-                "\n## Autoría administrada (DEV-01.4-B)\n\n"
-                "Edite nombres, Author/publisher, Version major.minor.patch y Description en %1.\n"
-                "Description vacío se omite; máximo 512 puntos Unicode, sin NUL.\n"
-                "IdentityNamespace es la autoridad portable: conserve namespace, anclas y overrides iniciales.\n"
-                "Cambiar un nombre visible o una clase conserva IDs si conserva su ancla. Copiar fuentes conserva la misma extensión.\n"
-                "Para otro comando use una ancla nueva (por ejemplo trigger), su clase y schema: %2.\n"
-                "No añada IDs a la tabla de overrides ni cambie Test plans para seguir nombres visibles.\n"
-                "Comparta contrato/operación por sus símbolos existentes; no seleccione un driver por similitud.\n"
-                "Después de Build/preparación, Volver a comprobar muestra metadata verificada y cobertura local.\n"
-                "Se requiere SDK nativo 0.4.1 / Python 0.2.1 para estas ayudas; proyectos anteriores no se migran.\n")
+                "\n## Managed authoring (DEV-01.4-B)\n\n"
+                "Edit names, Author/publisher, Version major.minor.patch and Description in %1.\n"
+                "Empty Description is omitted; maximum 512 Unicode code points, no NUL.\n"
+                "IdentityNamespace is the portable authority: preserve the namespace, anchors and initial overrides.\n"
+                "Changing a display name or class preserves IDs if its anchor is preserved. Copying sources preserves the same extension.\n"
+                "For another command, use a new anchor (for example trigger), its class and schema: %2.\n"
+                "Do not add IDs to the overrides table or change Test plans to follow display names.\n"
+                "Share contracts/operations through their existing symbols; do not select a driver by similarity.\n"
+                "After Build/preparation, Check again shows verified metadata and local coverage.\n"
+                "These helpers require native SDK 0.4.1 / Python 0.2.1; older projects are not migrated.\n")
                 .arg(c.request.language == "python" ? "src/extension.py" : "Extension.cpp",
-                     c.request.language == "python" ? "extension.command(IDENTITIES.component(\"trigger\"), MiComando, Parametros, name=\"Set Trigger\", requires=(CONTRACT,))"
-                     : "extension.AddCommand<MiComando>(ids.Command(\"trigger\", \"Set Trigger\", {.schema = Schema::Object(), .requiredContracts = {SourceContract}}))"));
+                     c.request.language == "python" ? "extension.command(IDENTITIES.component(\"trigger\"), MyCommand, Parameters, name=\"Set Trigger\", requires=(CONTRACT,))"
+                                                   : "extension.AddCommand<MyCommand>(ids.Command(\"trigger\", \"Set Trigger\", {.schema = Schema::Object(), .requiredContracts = {SourceContract}}))"));
         }
         const Project project = inspectProject(root);
         require(project.valid, project.diagnostics.join('\n'));
@@ -453,11 +453,11 @@ Creation finishCreation(Creation c) {
         // MoveFileEx without REPLACE_EXISTING refuses even an empty competing destination.
         require(MoveFileExW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(root).utf16()),
                             reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(c.destination).utf16()), 0) != 0,
-                QStringLiteral("No se pudo publicar; destino ocupado o sin permisos. Se conserva %1.").arg(root));
+                QStringLiteral("Could not publish; destination occupied or inaccessible. %1 is preserved.").arg(root));
         QDir().rmdir(c.staging);
         c.success = true;
     } catch (const std::exception &error) {
-        c.diagnostics << QString::fromUtf8(error.what()) << QStringLiteral("Se conserva el temporal para diagnóstico: %1").arg(c.staging);
+        c.diagnostics << QString::fromUtf8(error.what()) << QStringLiteral("Temporary files preserved for diagnostics: %1").arg(c.staging);
     }
     return c;
 }
@@ -507,9 +507,9 @@ QStringList nativePrerequisites(const QString &root, const QString &sdk) {
                    QFileInfo::exists(sdk + QStringLiteral("/Include/") + version + QStringLiteral("/ucrt/stdio.h")) &&
                    QFileInfo::exists(sdk + QStringLiteral("/Lib/") + version + QStringLiteral("/um/x64/kernel32.lib")) &&
                    QFileInfo::exists(sdk + QStringLiteral("/Lib/") + version + QStringLiteral("/ucrt/x64/ucrt.lib"));
-    if (!compiler) missing << QStringLiteral("compilador/bibliotecas MSVC v145 (14.5x) Hostx64/x64");
+    if (!compiler) missing << QStringLiteral("MSVC v145 (14.5x) Hostx64/x64 compiler/libraries");
     if (!toolset) missing << QStringLiteral("PlatformToolsets/v145 x64");
-    if (!windows) missing << QStringLiteral("Windows SDK 10.x: cabeceras y bibliotecas x64");
+    if (!windows) missing << QStringLiteral("Windows SDK 10.x: x64 headers and libraries");
     return missing;
 }
 Tools discoverTools(const QString &manualVisualStudio) {
@@ -547,10 +547,10 @@ Tools discoverTools(const QString &manualVisualStudio) {
     for (const QString &root : roots) {
         candidate(t.visualStudios, root + QStringLiteral("/Common7/IDE/devenv.exe"));
         const QStringList missing = nativePrerequisites(root, sdk);
-        t.diagnostics << (missing.isEmpty() ? QStringLiteral("Componentes de extensión C++ v145 encontrados: %1").arg(root)
-            : QStringLiteral("%1: faltan %2. Instale manualmente Desktop development with C++, MSVC v145 x64 y Windows SDK 10.x.").arg(root, missing.join(QStringLiteral(", "))));
+        t.diagnostics << (missing.isEmpty() ? QStringLiteral("C++ v145 extension components found: %1").arg(root)
+            : QStringLiteral("%1: missing %2. Manually install Desktop development with C++, MSVC v145 x64 and Windows SDK 10.x.").arg(root, missing.join(QStringLiteral(", "))));
     }
-    if (roots.isEmpty()) t.diagnostics << QStringLiteral("C++: instale manualmente Visual Studio con MSBuild, Desktop development with C++, MSVC v145 x64 y Windows SDK 10.x. Generate no requiere compilador.");
+    if (roots.isEmpty()) t.diagnostics << QStringLiteral("C++: manually install Visual Studio with MSBuild, Desktop development with C++, MSVC v145 x64 and Windows SDK 10.x. Generate does not require a compiler.");
     return t;
 }
 QStringList editorArguments(const QString &executable, const Project &project) {
@@ -561,21 +561,21 @@ QStringList editorArguments(const QString &executable, const Project &project) {
 }
 QString launchEditor(const QString &executable, const Project &project) {
     if (!project.valid || !QFileInfo(executable).isFile() || QFileInfo(executable).suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) != 0)
-        return QStringLiteral("IDE ausente: seleccione un ejecutable .exe instalado.");
+        return QStringLiteral("IDE missing: select an installed .exe executable.");
     const QString name = QFileInfo(executable).fileName().toLower();
     if (QStringList{QStringLiteral("powershell.exe"), QStringLiteral("pwsh.exe"), QStringLiteral("cmd.exe"),
                     QStringLiteral("wscript.exe"), QStringLiteral("cscript.exe"), QStringLiteral("msiexec.exe"),
                     QStringLiteral("winget.exe"), QStringLiteral("choco.exe")}.contains(name))
-        return QStringLiteral("Seleccione un IDE/editor; no se ejecutan shells ni instaladores.");
+        return QStringLiteral("Select an IDE/editor; shells and installers are not launched.");
     if (name == QStringLiteral("python.exe") || name == QStringLiteral("pythonw.exe") || name == QStringLiteral("py.exe") ||
         name == QStringLiteral("msbuild.exe") || name == QStringLiteral("cl.exe"))
-        return QStringLiteral("Seleccione un IDE/editor; un intérprete o compilador no es un editor.");
+        return QStringLiteral("Select an IDE/editor; an interpreter or compiler is not an editor.");
     if (project.language == QStringLiteral("cpp") && name != QStringLiteral("devenv.exe"))
-        return QStringLiteral("C++ requiere el IDE Visual Studio (devenv.exe).");
-    if (!executableImage(executable)) return QStringLiteral("IDE incompatible: seleccione un ejecutable Windows x64/x86 válido.");
+        return QStringLiteral("C++ requires the Visual Studio IDE (devenv.exe).");
+    if (!executableImage(executable)) return QStringLiteral("Incompatible IDE: select a valid Windows x64/x86 executable.");
     const QStringList files = behaviorFiles(project);
-    if (files.isEmpty()) return QStringLiteral("No se pudo resolver el archivo de comportamiento desde la configuración portable.");
-    for (const QString &file : files) if (!QFileInfo(file).isFile()) return QStringLiteral("Archivo de comportamiento ausente: %1").arg(file);
+    if (files.isEmpty()) return QStringLiteral("Could not resolve the behavior file from the portable configuration.");
+    for (const QString &file : files) if (!QFileInfo(file).isFile()) return QStringLiteral("Behavior file missing: %1").arg(file);
     QProcess process;
     process.setProgram(executable);
     process.setArguments(editorArguments(executable, project));
@@ -584,7 +584,7 @@ QString launchEditor(const QString &executable, const Project &project) {
     const bool modeSet = SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX, &previousMode) != 0;
     const auto restoreMode = qScopeGuard([modeSet, previousMode] { if (modeSet) SetThreadErrorMode(previousMode, nullptr); });
     // Detached editors belong to the user, never to the bounded tooling supervisor.
-    if (!process.startDetached()) return QStringLiteral("No se pudo abrir el IDE: %1").arg(process.errorString());
+    if (!process.startDetached()) return QStringLiteral("Could not open the IDE: %1").arg(process.errorString());
     return {};
 }
 }

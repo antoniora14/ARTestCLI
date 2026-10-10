@@ -36,12 +36,12 @@ private slots:
     void boundedNamePolicy() {
         QCOMPARE(comparisonName("Read_Wave_Form"), comparisonName("read-wave-form"));
         QCOMPARE(comparisonName("Réád Wave Form"), comparisonName("read_wave_form"));
-        QVERIFY(nameSimilarity("PicoScope2204A", "PicoScope2205A").contains("parecidos"));
+        QVERIFY(nameSimilarity("PicoScope2204A", "PicoScope2205A").contains("similar"));
         QVERIFY(nameSimilarity("abcde", "abcdf").isEmpty());
         QVERIFY(nameSimilarity("Read", "Write").isEmpty());
-        QVERIFY(nameSimilarity("abcdef", "abcdefg").contains("parecidos"));
-        QVERIFY(nameSimilarity("abcdefg", "abcdef").contains("parecidos"));
-        QVERIFY(nameSimilarity("abcxdef", "abcdef").contains("parecidos"));
+        QVERIFY(nameSimilarity("abcdef", "abcdefg").contains("similar"));
+        QVERIFY(nameSimilarity("abcdefg", "abcdef").contains("similar"));
+        QVERIFY(nameSimilarity("abcxdef", "abcdef").contains("similar"));
         QVERIFY(nameSimilarity("abcdef", "abcdxy").isEmpty());
         QTemporaryDir workspace;
         const QJsonArray rows{QJsonObject{{"kind", "command"}, {"typeId", "a.read"}, {"displayName", "Read_Wave_Form"}},
@@ -49,11 +49,11 @@ private slots:
                              QJsonObject{{"kind", "instrumentDriver"}, {"typeId", "a.driver"}, {"displayName", "Read Wave Form"}}};
         const auto warnings = localNameWarnings(workspace.path(), workspace.path() + "/self", rows);
         QCOMPARE(warnings.size(), 1);
-        QVERIFY(warnings[0].contains("WARNING") && warnings[0].contains("equivalentes"));
+        QVERIFY(warnings[0].contains("WARNING") && warnings[0].contains("equivalent"));
         const auto duplicates = localNameWarnings(workspace.path(), workspace.path() + "/self", QJsonArray{rows[0], rows[0]});
-        QVERIFY(duplicates.join('\n').contains("ERROR ID local duplicado"));
+        QVERIFY(duplicates.join('\n').contains("ERROR duplicate local ID"));
         writeFile(workspace.path() + "/other/artest-sdk-project.json", "{broken");
-        QVERIFY(localNameWarnings(workspace.path(), workspace.path() + "/self", rows).join('\n').contains("Cobertura incompleta"));
+        QVERIFY(localNameWarnings(workspace.path(), workspace.path() + "/self", rows).join('\n').contains("Incomplete coverage"));
         QVERIFY(!inspectPresentation(workspace.path() + "/other").current);
         for (int i = 0; i < 1024; ++i) QVERIFY(QDir().mkdir(workspace.path() + '/' + QString::number(i)));
         QVERIFY(localNameWarnings(workspace.path(), workspace.path() + "/self", rows).join('\n').contains("1024"));
@@ -153,7 +153,7 @@ private slots:
             writeJson(manifestPath, changed);
             const Kit kit = inspectKit(root);
             QVERIFY2(!kit.valid && !kit.partial, qPrintable(component + '.' + field));
-            QVERIFY(!kit.diagnostics.join(' ').contains(QStringLiteral("corrupto")));
+            QVERIFY(!kit.diagnostics.join(' ').contains(QStringLiteral("Corrupt")));
         };
         for (const QString &component : {QStringLiteral("runtime"), QStringLiteral("pythonRuntime"),
                                         QStringLiteral("pythonSdk"), QStringLiteral("authoring"), QStringLiteral("registration")}) {
@@ -189,12 +189,12 @@ private slots:
         QVERIFY(!inspectKit(root).valid);
         writeJson(manifestPath, manifest);
         writeFile(root + QStringLiteral("/native-sdk/sdk-manifest.json"), "changed");
-        QVERIFY(inspectKit(root).diagnostics.join(' ').contains(QStringLiteral("corrupto")));
+        QVERIFY(inspectKit(root).diagnostics.join(' ').contains(QStringLiteral("Corrupt")));
         writeJson(root + QStringLiteral("/sdk-manifest.json"), {{"schema", "future-authoring-only"}});
         const Kit unsupported = inspectKit(root);
         QVERIFY(unsupported.partial);
         QVERIFY(!unsupported.valid);
-        QVERIFY(unsupported.diagnostics.join(' ').contains(QStringLiteral("no soportado")));
+        QVERIFY(unsupported.diagnostics.join(' ').contains(QStringLiteral("Unsupported")));
     }
 
     void pythonConfigurationAndNoProbeDuringNativeInspection() {
@@ -227,7 +227,7 @@ private slots:
             {"schemaVersion", 1}, {"sourceDirectory", "src"},
             {"entryPoint", "extension:define_extension"},
             {"dependencyLock", "../outside.lock"}, {"plan", "plan/test.json"}});
-        QVERIFY(inspectProject(root).diagnostics.join(' ').contains(QStringLiteral("relativo")));
+        QVERIFY(inspectProject(root).diagnostics.join(' ').contains(QStringLiteral("relative")));
     }
 
     void normalizedPortablePathsAndLocalPathsFromAnotherCwd() {

@@ -62,7 +62,8 @@ private slots:
     void initTestCase() {
         QTemporaryDir temp(QDir::tempPath() + "/ARTestDev015-XXXXXX"); QVERIFY(temp.isValid()); temp.setAutoRemove(false); root_ = temp.path();
         sdk_ = qEnvironmentVariable("ARTESTDEV_TEST_STAGING"); cli_ = qEnvironmentVariable("ARTESTDEV_TEST_CLI"); python_ = qEnvironmentVariable("ARTESTDEV_TEST_PYTHON");
-        config_ = QFileInfo(sdk_).fileName(); qInfo().noquote() << "Evidence:" << root_;
+        config_ = qEnvironmentVariable("ARTESTDEV_TEST_CONFIGURATION", QFileInfo(sdk_).fileName());
+        qInfo().noquote() << "Evidence:" << root_;
     }
     void strictDataAndLocks() {
         QVERIFY_THROWS_EXCEPTION(std::exception, R::object("{\"a\":1,\"a\":2}"));
@@ -271,17 +272,17 @@ private slots:
                 const auto missing = process(QCoreApplication::applicationFilePath(), {"--integration-probe", requestPath}, root_ + "/missing-native-output.txt");
                 R::move(current + "-missing-output-fixture", current);
                 QVERIFY2(missing.status == ProcessResult::Status::Success, qPrintable(missing.detail));
-                QVERIFY(missing.output.contains("Build requerido"));
+                QVERIFY(missing.output.contains("Build required"));
                 const auto marker = missing.output.lastIndexOf("ARTESTDEV_INTEGRATION="); QVERIFY(marker >= 0);
                 QVERIFY(!R::object(missing.output.mid(marker + QByteArray("ARTESTDEV_INTEGRATION=").size()).trimmed()).value("success").toBool());
                 QCOMPARE(R::inventory(target.value("catalog").toString()), before); QCOMPARE(R::read(registry), selected);
                 QCOMPARE(R::read(config + "/registrations.json"), state); QCOMPARE(R::read(config + "/python-environments.json"), mapping);
             }
-            request["cancel"] = false; request["cancelAfterProgress"] = "Publicando";
+            request["cancel"] = false; request["cancelAfterProgress"] = "Publishing";
             const auto cancellation = fixture + "/cancel-" + QUuid::createUuid().toString(QUuid::Id128) + ".json"; R::save(cancellation, request);
             const auto result = process(QCoreApplication::applicationFilePath(), {"--integration-probe", cancellation}, root_ + "/cancel-" + QFileInfo(path).fileName() + ".txt");
             QVERIFY2(result.status == ProcessResult::Status::Success, qPrintable(result.detail + QString::fromUtf8(result.output)));
-            QVERIFY(result.output.contains("Publicando y confirmando"));
+            QVERIFY(result.output.contains("Publishing and confirming"));
             const auto marker = result.output.lastIndexOf("ARTESTDEV_INTEGRATION="); QVERIFY(marker >= 0);
             QVERIFY(!R::object(result.output.mid(marker + QByteArray("ARTESTDEV_INTEGRATION=").size()).trimmed()).value("success").toBool());
             QCOMPARE(R::inventory(target.value("catalog").toString()), before); QCOMPARE(R::read(config + "/registrations.json"), state);

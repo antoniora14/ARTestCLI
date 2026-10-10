@@ -1,0 +1,10 @@
+{
+  "schema": "artest.schema.authoring-kit-version.v1",
+  "kitVersion": "0.5.0",
+  "stability": "evaluation",
+  "platform": "windows-x64",
+  "nativeSdkVersion": "0.4.1",
+  "pythonSdkVersion": "0.2.1",
+  "qtVersion": "6.8.3",
+  "installerCompiler": "Windows Installer Automation 5.0 (msi.dll 5.0.19041.7725), makecab"
+}

@@ -1,194 +1,178 @@
-# Generate — identificadores legibles antes de DEV-01.5
+# Generate — readable identifiers before DEV-01.5
 
-Estado (2026-09-27): ACCEPTED por el Architect, incluida la corrección de
-sustitución en una pasada y su evidencia Debug/Release. DEV-01.1/01.2/01.2-A/
-01.3/01.4/01.4-A permanecen ACCEPTED; DEV-01.5 sigue pendiente.
+Status (2026-09-27): ACCEPTED by the Architect, including one-pass substitution
+and its Debug/Release evidence. DEV-01.1/01.2/01.2-A/01.3/01.4/01.4-A remain
+ACCEPTED; DEV-01.5 was still pending at this closure.
 
-[DEV-01.4-B — Autoría simplificada e identidades administradas](artestdev-dev01-4-b.md)
-también está ACCEPTED; simplifica la edición posterior en código con Description
-opcional y conserva IDs históricos. Esta guía mantiene el comportamiento aceptado
-de Generate y sus pruebas. La siguiente implementación autorizada es DEV-01.5.
+[DEV-01.4-B — Simplified authoring and managed identities](artestdev-dev01-4-b.md)
+is also ACCEPTED; it simplifies subsequent code edits with optional Description
+and preserves historical IDs. This guide retains accepted Generate behavior and
+tests. The next authorized implementation at that point was DEV-01.5.
 
-El formulario acepta el nombre del proyecto y de cada componente seleccionado.
-Por ejemplo, `Bench Power`, `Power Supply` y `Power-On` sugieren `bench-power`,
-`bench-power.power-supply` y `bench-power.power-on`, igual en Python y C++.
-Los nombres visibles mantienen espacios y mayúsculas. Los valores iniciales de
-componentes son `Simulated Source` y `Measure Value`.
+The form accepts project and selected component names. For example, `Bench Power`,
+`Power Supply` and `Power-On` suggest `bench-power`, `bench-power.power-supply` and
+`bench-power.power-on` in both Python and C++. Visible names retain spaces and case.
+Initial component values are `Simulated Source` and `Measure Value`.
 
-Se reutiliza la normalización de Generate: descomposición Unicode, eliminación
-de marcas diacríticas, ASCII en minúsculas y separación con guiones. Un nombre
-sin letras/números ASCII se rechaza; no se sustituye por un nombre genérico.
-Se conserva el prefijo `extension-` para nombres que comienzan con un número.
-Una extensión de una sola palabra recibe el sufijo descriptivo `-extension`
-porque el validador Python existente exige al menos un punto o guion. No cambia
-ese validador ni ningún formato público.
+Generate reuses normalization: Unicode decomposition, diacritic removal, lowercase
+ASCII and hyphen separation. A name without ASCII letters/digits is rejected rather
+than replaced by a generic name. Names beginning with a digit retain the `extension-`
+prefix. A single-word extension gets the descriptive `-extension` suffix because the
+existing Python validator requires at least one dot or hyphen. Neither that validator
+nor any public format changes.
 
-Los IDs sugeridos son visibles. **Opciones avanzadas: editar IDs** permite
-sustituirlos; los campos editados se mantienen al cambiar nombres. Los componentes
-sin override siguen el ID de extensión seleccionado. **Restaurar IDs sugeridos**
-descarta los overrides del formulario. Desmarcar opciones avanzadas sólo impide
-editar: conserva los valores. Los componentes no seleccionados están deshabilitados.
-IDs vacíos, mayúsculas, separadores inválidos y duplicados impiden Generate.
+Suggested IDs are visible. **Advanced options: edit IDs** allows overrides; edited
+fields remain when names change. Components without overrides follow the selected
+extension ID. **Restore suggested IDs** discards form overrides. Disabling advanced
+options prevents editing but retains values. Unselected components are disabled.
+Empty IDs, uppercase letters, invalid separators and duplicates prevent Generate.
 
-Generate fija los IDs una vez y escribe las referencias en fuentes, configuración
-y Test plan. Metadata/schema generation y preparación siguen los mecanismos
-aceptados. Abrir, Edit y Build no recalculan ni migran los IDs, incluidos los
-históricos `local.<valor>`. Se conservan UUID privados de staging y Visual Studio.
-No se reemplazan destinos existentes ni se añade azar para resolver colisiones.
-La comprobación local consulta sólo `artest-sdk-project.json` de subdirectorios
-inmediatos del workspace (máximo 1024), sin registro ni búsqueda de instalaciones.
-No es una reserva global de IDs ni una garantía frente a creaciones concurrentes
-en destinos diferentes. Las colisiones de una instalación corresponden a DEV-01.5.
+Generate fixes IDs once and writes references into sources, configuration and Test
+plan. Metadata/schema generation and preparation retain accepted mechanisms. Opening,
+Edit and Build neither recalculate nor migrate IDs, including historical `local.<value>`.
+Private staging and Visual Studio UUIDs remain. Existing destinations are not replaced
+and collisions are not resolved by random suffixes. The local check reads only
+`artest-sdk-project.json` in immediate workspace subdirectories (maximum 1024), without
+registration or installation discovery. This is neither a global ID reservation nor
+a guarantee against concurrent creation at different destinations. Installation
+collisions belong to DEV-01.5.
 
-Los contratos propios nuevos mantienen el nombre descriptivo y versionado
-`<extension>.contract.simulated-source.v1`. Los schemas conservan sus roles y
-versiones con el prefijo descriptivo de extensión. `Power-On` es sólo un nombre:
-la plantilla continúa simulando/leyendo valores y no implementa encendido.
-Command-only conserva `com.example.artest.contract.value-source.v1`, la operación
-`com.example.artest.instrument.value-source.v1/read` y el driver compatible de
-referencia. No se renombran contratos compartidos.
+New owned contracts retain descriptive versioned names:
+`<extension>.contract.simulated-source.v1`. Schemas preserve roles and versions with
+the descriptive extension prefix. `Power-On` is only a name: the template still
+simulates/reads values and does not implement power switching. Command-only retains
+`com.example.artest.contract.value-source.v1`, operation
+`com.example.artest.instrument.value-source.v1/read`, and the compatible reference
+driver. Shared contracts are not renamed.
 
-No se cambia Engine, ABI/API/IPC, formatos, publicación, recuperación, hashes de
-integridad ni selección/preparación de entornos. Generate no requiere CLI.
-Los nuevos inventarios del staging candidato se producen por el ensamblador
-existente en un destino nuevo; no se reparan ni sustituyen kits/evidencias aceptados.
+No changes to Engine, ABI/API/IPC, formats, publication, recovery, integrity hashes
+or environment selection/preparation. Generate requires no CLI. New candidate staging
+inventories are produced by the existing assembler at a new destination; accepted
+kits/evidence are neither repaired nor replaced.
 
-## Validación y evidencia
+## Validation and evidence
 
-Archivos del ajuste: `source/ARTestDev/Authoring.h/.cpp`,
-`source/ARTestDev/AuthoringWidget.h/.cpp`, las suites `AuthoringTests.cpp`,
-`UiTests.cpp`, `PreparationTests.cpp` y `NativeTests.cpp` bajo
-`source/ARTestDev/tests/`, esta guía, `docs/sdk/artestdev-dev01-2.md` y
-`docs/planning/artestdev-roadmap.md`. No se modificaron recursos de plantilla,
-servicios de preparación/Build, targets ni verificadores de integridad.
+Adjustment files: `source/ARTestDev/Authoring.h/.cpp`,
+`source/ARTestDev/AuthoringWidget.h/.cpp`, `AuthoringTests.cpp`, `UiTests.cpp`,
+`PreparationTests.cpp` and `NativeTests.cpp` under `source/ARTestDev/tests/`, this guide,
+`docs/sdk/artestdev-dev01-2.md` and `docs/planning/artestdev-roadmap.md`. Template resources,
+preparation/Build services, targets and integrity validators were unchanged.
 
-La evidencia local del candidato anterior se conserva en
-`source/ARTestDev/build/readable-ids-evidence/`; su staging independiente es
-`source/ARTestDev/build/readable-ids-staging/{Debug,Release}`. No hubo commit/push,
-contacto con otras tareas, registro ni ejecución manual de Test plans/hardware.
+Previous candidate evidence remains in `source/ARTestDev/build/readable-ids-evidence/`;
+independent staging is `source/ARTestDev/build/readable-ids-staging/{Debug,Release}`.
+No commit/push, contact with other tasks, registration or manual Test plan/hardware
+execution occurred.
 
-Los comandos raíz exigidos por AGENTS pasaron en Debug y Release: 242 tests
-aprobados y 31 deshabilitados por configuración, ABI, thin host, fronteras SDK,
-distribución y consistencia XML/HTML. No se cambió ninguno de esos subsistemas.
-La regresión completa inicial pasó 6/6 suites CTest por configuración: autoría
-(42 casos), UI (4), generación nativa sin intérprete (5), preparación (16),
-inspección/procesos y ensamblado de staging. La matriz nativa inicial pasó las
-tres variantes por configuración, incluyendo SDK de sólo lectura, integridad,
-diagnósticos y validación de descriptores con el CLI separado.
+Required AGENTS root commands passed Debug and Release: 242 tests passed and 31
+disabled per configuration, with ABI, thin host, SDK boundaries, distribution and
+XML/HTML consistency. None of those subsystems changed. Initial full regression passed
+6/6 CTest suites per configuration: authoring (42 cases), UI (4), native generation
+without interpreter (5), preparation (16), inspection/processes and staging assembly.
+The initial native matrix passed all three variants per configuration, including
+read-only SDK, integrity, diagnostics and descriptor validation with separate CLI.
 
-La revisión posterior añadió regresiones para nombres visibles que coinciden
-con texto de la plantilla. Los nombres se insertan en el componente concreto,
-después de sustituir identidades: no se vuelve a interpretar un nombre como
-token de plantilla. Los logs `initial-*` y `before-python-name-fix-*` preservan
-las ejecuciones anteriores; no sustituyen las comprobaciones del candidato final.
-El primer build falló por acceso denegado de MSBuild FileTracker en el sandbox;
-las compilaciones posteriores usaron la misma toolchain fuera de esa restricción.
-Permanece la advertencia preexistente de traducciones de windeployqt; no hay
-advertencias nuevas del compilador C++.
+Subsequent review added regressions for visible names matching template text. Names
+are inserted into the specific component after identity substitution; an inserted
+name is never reinterpreted as a template token. `initial-*` and
+`before-python-name-fix-*` logs preserve earlier runs and do not replace final-candidate
+checks. The first build failed because sandbox restrictions denied MSBuild FileTracker
+access; later builds used the same toolchain outside that restriction. The existing
+windeployqt translation warning remains; no new C++ compiler warnings.
 
-Edit se verifica mediante el probe de editor existente: argumentos, lanzamiento
-asíncrono, fallos y conservación de archivos/IDs al abrir. No se realizó una
-sesión manual de edición en Visual Studio/Python IDE ni se certifican sus plugins.
-Build sí usa MSBuild real y preparación usa CPython externo 3.13.15 x64 con GIL.
-Las pruebas de integridad/fallos usan fixtures; no acceden a hardware. La matriz
-amplia previa y las comprobaciones finales focalizadas no reabren las aceptaciones
-de rendimiento/retención de DEV-01.4-A.
+Edit is verified with the existing editor probe: arguments, asynchronous launch,
+failures and preservation of files/IDs on opening. No manual Visual Studio/Python IDE
+editing session was performed and plugins are not certified. Build uses real MSBuild;
+preparation uses external CPython 3.13.15 x64 with GIL. Integrity/failure tests use
+fixtures, without hardware. Prior broad coverage and focused final checks do not
+reopen DEV-01.4-A performance/retention acceptance.
 
-### Resultado del candidato anterior (sustituido por la corrección siguiente)
+### Previous candidate results (superseded by the correction below)
 
-Debug y Release compilan sin errores. Tras las dos correcciones de sustitución
-de nombres, las comprobaciones focalizadas finales pasan en ambas configuraciones:
+Debug and Release compile without errors. After both name-substitution corrections,
+final focused checks pass in both configurations:
 
-| Verificación | Debug | Release |
+| Check | Debug | Release |
 | --- | --- | --- |
-| CTest Generate/Edit y generación nativa sin intérprete | 3/3 suites | 3/3 suites |
-| Autoría (seis variantes, nombres, overrides, colisiones y guards) | 44 casos | 44 casos |
-| UI / generación nativa sin intérprete | 4 / 5 casos | 4 / 5 casos |
-| Preparación y reutilización de las tres variantes Python | 5 casos | 5 casos |
-| Build y validación de las tres variantes C++ | 5 casos | 5 casos |
+| CTest Generate/Edit and native generation without interpreter | 3/3 suites | 3/3 suites |
+| Authoring: six variants, names, overrides, collisions and guards | 44 cases | 44 cases |
+| UI / native generation without interpreter | 4 / 5 cases | 4 / 5 cases |
+| Preparation/reuse of three Python variants | 5 cases | 5 cases |
+| Build/validation of three C++ variants | 5 cases | 5 cases |
 
-Todos sin fallos ni skips; los conteos QTest incluyen init/cleanup. Los tests
-finales nativos comprueban nombres visibles, IDs, contratos requeridos y schemas,
-validan descriptores contra el CLI/Engine separado y mantienen byte a byte
-fuentes/configuración/Test plan, también con un ID histórico `local.*`.
-Los Python comprueban IDs publicados, preparación/reutilización y conservación
-de entradas. Los Test plans generados no se ejecutan.
+No failures/skips; QTest counts include initialization/cleanup. Final native tests
+check visible names, IDs, required contracts and schemas, validate descriptors against
+separate CLI/Engine, and preserve source/configuration/Test plan bytes, including a
+historical `local.*` ID. Python tests check published IDs, preparation/reuse and input
+preservation. Generated Test plans are not executed.
 
-`candidate-source-hashes.json`, `candidate-binary-hashes.json`, `candidate.patch`
-y `evidence-hashes.json` identifican el candidato. `generated/` contiene copias
-de fuentes, configuración, Test plans y metadatos/schemas finales;
-`retained-fixtures.json` ubica los originales. `process-audits.json` conserva
-conteos y hashes de las auditorías nativas. `README.md` distingue regresiones
-amplias previas de las comprobaciones finales. No se alteraron inventarios ni
-evidencias de etapas ACCEPTED.
+`candidate-source-hashes.json`, `candidate-binary-hashes.json`, `candidate.patch` and
+`evidence-hashes.json` identify the candidate. `generated/` holds copies of sources,
+configuration, Test plans and final metadata/schemas; `retained-fixtures.json` locates
+originals. `process-audits.json` preserves counts and hashes of native audits. README
+distinguishes earlier broad regressions from final focused checks. ACCEPTED stage
+inventories/evidence are unchanged.
 
-Para reproducir, use el CMake local documentado y los prerrequisitos existentes,
-sin descargas. Configure `ARTESTDEV_TEST_STAGING`, `ARTESTDEV_TEST_PYTHON`,
-`ARTESTDEV_TEST_CLI` y `ARTESTDEV_TEST_MSBUILD` con los paths registrados en los
-logs; ejecute CTest de autoría/UI/native-only por configuración,
-`ARTestDevPreparationTests generatedIdentities` y
-`ARTestDevNativeTests readableIdentities`. Los gates raíz usan exactamente los
-dos comandos `scripts/build.ps1` de AGENTS, Debug/Release y x64.
+To reproduce, use documented local CMake and existing prerequisites without downloads.
+Set `ARTESTDEV_TEST_STAGING`, `ARTESTDEV_TEST_PYTHON`, `ARTESTDEV_TEST_CLI` and
+`ARTESTDEV_TEST_MSBUILD` to logged paths; run authoring/UI/native-only CTest for each
+configuration, `ARTestDevPreparationTests generatedIdentities` and
+`ARTestDevNativeTests readableIdentities`. Root gates use exactly AGENTS' two
+`scripts/build.ps1` commands, Debug/Release and x64.
 
-### Corrección del blocker: overrides iguales a identidades de plantilla
+### Blocker correction: overrides matching template identities
 
-El candidato anterior no cubría sustituciones encadenadas. En C++ driver+command,
-`extensionId=bench-power`, `driverId=com.example.artest.command.read-value` y
-`commandId=bench-power.power-on` convertían el driver en el comando durante Generate.
-La evidencia anterior se conserva como historial; no demuestra esta corrección.
+The previous candidate did not cover chained substitutions. In C++ driver+command,
+`extensionId=bench-power`, `driverId=com.example.artest.command.read-value` and
+`commandId=bench-power.power-on` turned the driver into the command during Generate.
+Prior evidence remains as history and does not demonstrate this correction.
 
-`Authoring.cpp` ahora sustituye literales completos en una sola pasada sobre el
-texto original de cada fuente/header y de `MultipleInstruments.json`. Los valores
-insertados no se vuelven a interpretar, tampoco cuando contienen otro ID como
-prefijo. Se mantienen los diagnósticos de plantilla incompatible y los validadores
-existentes: ningún ID válido queda prohibido por coincidir con una identidad de
-plantilla. Nombres visibles se insertan después; command-only mantiene contrato y
-operación compartidos. No hay migración ni recálculo al abrir o construir.
+`Authoring.cpp` now substitutes complete literals in a single pass over each original
+source/header and `MultipleInstruments.json`. Inserted values are never reinterpreted,
+even when another ID is their prefix. Incompatible-template diagnostics and existing
+validators remain: no valid ID is prohibited merely because it matches a template
+identity. Visible names are inserted afterwards; command-only retains shared contract
+and operation. Opening or building does not migrate/recalculate identities.
 
-Las regresiones comparten `tests/IdentityOverrides.h`: reproducción exacta,
-intercambio de componentes, IDs originales de contratos/schemas/extensión y
-coincidencias parciales. Autoría comprueba seis juegos de overrides en las seis
-variantes Python/C++, incluidos todos los instrumentos/comandos de los Test plans.
-Build nativo compara IDs publicados, contratos y schema IDs exactos, además de
-preservar las entradas byte a byte. El límite CTest de autoría pasa a 360 segundos
-por las 36 generaciones adicionales. Los demás límites y mecanismos no cambian.
+Regressions share `tests/IdentityOverrides.h`: exact reproduction, component swaps,
+original contract/schema/extension IDs and partial matches. Authoring checks six
+override sets across all six Python/C++ variants, including all Test plan instruments/
+commands. Native Build compares exact published IDs, contracts and schema IDs and
+preserves input bytes. Authoring CTest timeout increases to 360 seconds for 36 additional
+generations. Other limits/mechanisms are unchanged.
 
-El staging nuevo es `source/ARTestDev/build/readable-ids-fix-staging/{Debug,Release}`;
-logs, fuentes generadas, metadatos, auditorías y hashes del candidato corregido
-se conservan en `source/ARTestDev/build/readable-ids-fix-evidence/`.
-Los cambios de esta corrección se limitan a `Authoring.cpp`, pruebas de autoría/
-Build, su matriz compartida, timeout de CTest y esta guía.
+New staging: `source/ARTestDev/build/readable-ids-fix-staging/{Debug,Release}`. Corrected
+candidate logs, generated sources, metadata, audits and hashes remain in
+`source/ARTestDev/build/readable-ids-fix-evidence/`. Changes are limited to `Authoring.cpp`,
+authoring/Build tests, their shared matrix, CTest timeout and this guide.
 
-Resultados del candidato corregido (Debug y Release, sin fallos ni skips en QTest):
+Corrected-candidate results (Debug and Release, no QTest failures/skips):
 
-| Verificación | Debug | Release |
+| Check | Debug | Release |
 | --- | --- | --- |
-| Autoría completa, incluidos 36 escenarios de overrides | 50 casos | 50 casos |
-| Build nativo y metadatos: nueve proyectos, incluida reproducción exacta | 11 casos | 11 casos |
-| Preparación/reutilización Python, tres variantes | 5 casos | 5 casos |
-| UI / generación nativa sin intérprete | 4 / 5 casos | 4 / 5 casos |
-| Gates raíz de AGENTS, repetidos para esta corrección | 242 aprobados / 31 deshabilitados | 242 aprobados / 31 deshabilitados |
+| Full authoring, including 36 override scenarios | 50 cases | 50 cases |
+| Native Build and metadata: nine projects including exact reproduction | 11 cases | 11 cases |
+| Python preparation/reuse, three variants | 5 cases | 5 cases |
+| UI / native generation without interpreter | 4 / 5 cases | 4 / 5 cases |
+| AGENTS root gates repeated for this correction | 242 passed / 31 disabled | 242 passed / 31 disabled |
 
-Los conteos QTest incluyen init/cleanup. Autoría Debug tarda 297 segundos y
-Release 76; los nueve Builds/validaciones nativos, 462 y 275 respectivamente.
-`final-exits-*` y `root-exits.txt` registran salida cero. La reproducción conserva
-exactamente los tres IDs indicados en fuentes/configuración/Test plans/metadatos.
-`generated/<config>/cpp/repro` y sus logs/auditorías permiten revisarlo sin ejecutar
-el Test plan. El manifiesto y los schemas se generan y validan por las rutas
-aceptadas; no se cambian hashes de integridad ni contratos públicos.
+QTest counts include initialization/cleanup. Debug authoring took 297 seconds and
+Release 76; nine native Builds/validations took 462 and 275 respectively. `final-exits-*`
+and `root-exits.txt` record exit zero. Reproduction preserves all three specified IDs
+in sources/configuration/Test plans/metadata. `generated/<config>/cpp/repro` and its
+logs/audits allow review without Test plan execution. Manifest and schemas are generated
+and validated through accepted paths; integrity hashes and public contracts are unchanged.
 
-## Prompt para el Architect
+## Architect prompt
 
-Revise sólo identificadores legibles en Generate, antes de DEV-01.5, en
-`D:\GitHub\main\ARTestCLI`. Lea AGENTS, scope, roadmap, guías DEV-01.2/01.4 y esta
-guía. Preserve las etapas ACCEPTED y evidencias históricas. Verifique nombres,
-normalización común, IDs sugeridos/avanzados, seis variantes, colisiones locales,
-coherencia de fuentes/configuración/schemas/Test plan, preservación al abrir/Edit/
-Build y contrato/operación de referencia command-only. Contraste pruebas Debug/
-Release, preparación Python, Build nativo y hashes en `readable-ids-fix-evidence`.
-Revise especialmente overrides iguales a IDs originales de componentes,
-contratos/schemas, sustitución en una pasada y `MultipleInstruments.json`;
-confirme Build del caso reproducido sin modificar sus IDs solicitados.
-Emita **ACCEPTED** o **REQUIRES FIXES** con hallazgos reproducibles y archivo/línea.
-No implemente DEV-01.5, ejecute Test plans/hardware, haga commit/push ni contacte
-otras tareas.
+Review only readable identifiers in Generate, before DEV-01.5, in
+`D:\GitHub\main\ARTestCLI`. Read AGENTS, scope, roadmap, DEV-01.2/01.4 guides and this
+guide. Preserve ACCEPTED stages and historical evidence. Check names, shared
+normalization, suggested/advanced IDs, six variants, local collisions, consistency
+of sources/configuration/schemas/Test plan, preservation during opening/Edit/Build,
+and reference command-only contract/operation. Compare Debug/Release tests, Python
+preparation, native Build and hashes in `readable-ids-fix-evidence`. Pay particular
+attention to overrides matching original component/contract/schema IDs, one-pass
+substitution and `MultipleInstruments.json`; confirm Build of the reproduced case
+without changing requested IDs. Return **ACCEPTED** or **REQUIRES FIXES** with
+reproducible findings and file/line. Do not implement DEV-01.5, execute Test plans/
+hardware, commit/push or contact other tasks.

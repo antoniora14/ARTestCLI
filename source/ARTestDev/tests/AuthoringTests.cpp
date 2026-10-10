@@ -62,6 +62,7 @@ class AuthoringTests : public QObject {
     Q_OBJECT
     Kit kit_;
     QString python_;
+    QString descriptorName() const { return kit_.version == "0.5.0" ? "/artest-authoring-sdk.json" : "/artestdev-staging.json"; }
 private slots:
     void initTestCase() {
         const QString path = qEnvironmentVariable("ARTESTDEV_TEST_STAGING");
@@ -80,13 +81,16 @@ private slots:
         QTest::addColumn<QString>("fault");
         for (const char *fault : {"missing", "gitignore-unlisted", "corrupt", "additional", "duplicate", "escape", "absolute", "reparse", "ancestor", "version", "configuration", "component", "descriptor", "prohibited"})
             QTest::newRow(fault) << QString::fromLatin1(fault);
+        if (kit_.version == "0.5.0")
+            for (const char *fault : {"schema", "kit-version", "profile-absent", "missing-notice", "missing-crt", "extra-staging"})
+                QTest::newRow(fault) << QString::fromLatin1(fault);
     }
     void stagingInventory() {
         QFETCH(QString, fault);
         QTemporaryDir temp;
         const QString root = temp.path() + "/SDK with spaces";
         copyStaging(kit_.root, root);
-        const QString descriptor = root + "/artestdev-staging.json";
+        const QString descriptor = root + descriptorName();
         auto manifest = object(descriptor);
         auto entries = manifest.value("files").toArray();
         const QByteArray before = bytes(descriptor);
@@ -97,6 +101,9 @@ private slots:
         if (fault == "missing") QVERIFY(QFile::remove(root + "/python/templates/minimal/.gitignore"));
         else if (fault == "corrupt") put(root + "/python/tools/project.py", "corrupted");
         else if (fault == "additional") put(root + "/unknown.txt");
+        else if (fault == "missing-notice") QVERIFY(QFile::remove(root + "/notices/LGPL-3.0.txt"));
+        else if (fault == "missing-crt") QVERIFY(QFile::remove(root + "/msvcp140.dll"));
+        else if (fault == "extra-staging") put(root + "/artestdev-staging.json", before);
         else if (fault == "descriptor") QVERIFY(QFile::remove(descriptor));
         else if (fault == "reparse" || fault == "ancestor") {
             link = fault == "reparse" ? root + "/unexpected link" : temp.path() + "/linked SDK";
@@ -111,6 +118,9 @@ private slots:
             else if (fault == "escape" || fault == "absolute") {
                 auto entry = entries.first().toObject(); entry["path"] = fault == "escape" ? "../escape" : "C:/escape"; entries.append(entry);
             } else if (fault == "version") manifest["internalVersion"] = 2;
+            else if (fault == "schema") manifest["schema"] = "artest.schema.authoring-sdk.v999";
+            else if (fault == "kit-version") manifest["kitVersion"] = "0.4.0";
+            else if (fault == "profile-absent") manifest.remove("nativeBuildProfile");
             else if (fault == "configuration") manifest["configuration"] = "Retail";
             else if (fault == "component") manifest["components"] = QJsonObject{{"nativeSdk", "0.1.0"}};
             else if (fault == "prohibited") {
@@ -124,7 +134,7 @@ private slots:
         const QByteArray damaged = bytes(descriptor);
         const Kit invalid = inspectStagingExecutable(executable);
         QVERIFY2(!invalid.valid, qPrintable(fault));
-        QVERIFY(invalid.diagnostics.join('\n').contains("Repare o reinstale"));
+        QVERIFY(invalid.diagnostics.join('\n').contains("Repair or reinstall"));
         QCOMPARE(bytes(descriptor), damaged);
         if (fault != "ancestor") {
             const auto creation = beginCreation({"Blocked", "cpp", "driver-command", temp.path() + "/workspace", stale});
@@ -142,7 +152,7 @@ private slots:
         QVERIFY(QDir::setCurrent(temp.path()));
         Kit moved = inspectStagingExecutable(root + "/ARTestDev.exe");
         QVERIFY2(moved.valid, qPrintable(moved.diagnostics.join('\n')));
-        const QByteArray inventory = bytes(root + "/artestdev-staging.json");
+        const QByteArray inventory = bytes(root + descriptorName());
         PACL oldAcl = nullptr; PSECURITY_DESCRIPTOR oldDescriptor = nullptr, readOnlyDescriptor = nullptr;
         auto *native = reinterpret_cast<LPWSTR>(const_cast<ushort *>(root.utf16()));
         QCOMPARE(GetNamedSecurityInfoW(native, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &oldAcl, nullptr, &oldDescriptor), DWORD(ERROR_SUCCESS));
@@ -177,7 +187,7 @@ private slots:
             const QString marker = QDir(p.root).entryList({"editor-*.txt"}, QDir::Files).first();
             QTRY_COMPARE_WITH_TIMEOUT(bytes(p.root + '/' + marker), QByteArray("started-still-alive"), 5000);
         }
-        QCOMPARE(bytes(root + "/artestdev-staging.json"), inventory);
+        QCOMPARE(bytes(root + descriptorName()), inventory);
         QVERIFY(inspectStagingExecutable(root + "/ARTestDev.exe").valid);
         qInfo().noquote() << "Read-only relocated SDK:" << root << "Original:" << kit_.root << "CWD:" << QDir::currentPath();
     }
@@ -187,7 +197,7 @@ private slots:
         const QString previousCwd = QDir::currentPath();
         const auto restoreCwd = qScopeGuard([previousCwd] { QDir::setCurrent(previousCwd); });
         QVERIFY(QDir::setCurrent(temp.path()));
-        const QByteArray inventory = bytes(kit_.root + QStringLiteral("/artestdev-staging.json"));
+        const QByteArray inventory = bytes(kit_.root + descriptorName());
         CreateRequest r{QStringLiteral("ARTestExtensionStarter"), language, variant, temp.path() + QStringLiteral("/custom workspace"), kit_};
         Creation c = beginCreation(r);
         QVERIFY2(c.success, qPrintable(c.diagnostics.join('\n')));
@@ -247,7 +257,7 @@ private slots:
         QVERIFY(!QFileInfo::exists(c.destination + QStringLiteral("/out")));
         QVERIFY(!QFileInfo::exists(c.destination + QStringLiteral("/.venv")));
         QVERIFY(!beginCreation(r).success);
-        QCOMPARE(bytes(kit_.root + QStringLiteral("/artestdev-staging.json")), inventory);
+        QCOMPARE(bytes(kit_.root + descriptorName()), inventory);
         QVERIFY(QDir::setCurrent(previousCwd));
     }
     void invalidDestinationsAndCollisions() {
@@ -321,7 +331,7 @@ private slots:
         QVERIFY(!editorArguments("editor.exe", inspectProject(c.destination)).isEmpty());
         QCOMPARE(bytes(configPath), before);
         r.name = "Bench-Power";
-        QVERIFY(validateForm(r).join('\n').contains("ID local duplicado"));
+        QVERIFY(validateForm(r).join('\n').contains("Duplicate local ID"));
         QVERIFY(!beginCreation(r).success);
         QCOMPARE(bytes(configPath), before);
     }

@@ -1,5 +1,21 @@
 # ARTest development kit (PY-DX-01 Stages 4A, 4B, 4C, 4 and 5)
 
+## Graphical authoring candidate — DEV-01.7
+
+The separate **0.5.0 authoring-only candidate** includes ARTestDev and an x64 MSI
+with a selectable destination. See [packaging, evidence and acceptance status](artestdev-dev01-7.md)
+and the distributed [first-use guide](../../source/ARTestDev/distribution/FIRST_USE.md).
+Its GUI journey is Generate → Edit in the IDE → Integrate to a separate ARTestCLI
+installation. Python and native prerequisites are installed manually; the SDK
+contains neither a Python interpreter nor ARTestCLI/Engine. Human first-use
+acceptance is still pending. The historical accepted kit below is unchanged.
+
+ARTestDev labels, diagnostics, generated project guidance and maintained documentation
+are in English. Windows file dialogs and external IDE/tool diagnostics use their own
+configured language; project names and user-authored content are preserved.
+
+## Historical accepted kit
+
 Stage 4A produced the inventory-checked Windows x64 evaluation kit. Stage 4 adds
 explicit Python Test plan execution to the accepted installation-scoped `new`,
 `build`, and `register` flow without a

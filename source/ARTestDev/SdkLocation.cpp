@@ -32,14 +32,14 @@ bool relativeFile(const QString &path) {
     return true;
 }
 bool scan(const QString &root, const QString &directory, QSet<QString> &files, QStringList &errors) {
-    if (!ordinary(directory)) { errors << "Reparse point o directorio inaccesible: " + directory; return false; }
+    if (!ordinary(directory)) { errors << "Reparse point or inaccessible directory: " + directory; return false; }
     const QDir dir(directory);
-    if (!dir.isReadable()) { errors << "Directorio ilegible: " + directory; return false; }
+    if (!dir.isReadable()) { errors << "Unreadable directory: " + directory; return false; }
     for (const QFileInfo &info : dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
-        if (!ordinary(info.absoluteFilePath())) { errors << "Reparse point o archivo inaccesible: " + info.absoluteFilePath(); continue; }
+        if (!ordinary(info.absoluteFilePath())) { errors << "Reparse point or inaccessible file: " + info.absoluteFilePath(); continue; }
         if (info.isDir()) scan(root, info.absoluteFilePath(), files, errors);
         else if (info.isFile()) files.insert(QDir(root).relativeFilePath(info.absoluteFilePath()).toLower());
-        else errors << "Entrada no ordinaria: " + info.absoluteFilePath();
+        else errors << "Non-regular entry: " + info.absoluteFilePath();
     }
     return errors.isEmpty();
 }
@@ -51,22 +51,30 @@ Kit inspectStagingExecutable(const QString &executable) {
     out.origin = Kit::Origin::DevelopmentStaging;
     out.root = QDir::cleanPath(QFileInfo(executable).absolutePath());
     const auto failure = [&out]() {
-        out.diagnostics << QStringLiteral("Instalación ARTestDev incompleta, corrupta o incompatible en %1. Repare o reinstale sus recursos; en desarrollo vuelva a ensamblar desde fuentes verificadas en una carpeta nueva. No se seleccionará otro SDK.").arg(out.root);
+        out.diagnostics << QStringLiteral("ARTestDev installation is incomplete, corrupt or incompatible at %1. Repair or reinstall its resources; during development, reassemble verified sources in a new folder. Another SDK will not be selected.").arg(out.root);
         return out;
     };
     if (!QDir::isAbsolutePath(executable) || !ordinary(executable) || QFileInfo(executable).fileName().compare("ARTestDev.exe", Qt::CaseInsensitive) != 0) {
-        out.diagnostics << "Ejecutable ausente, inesperado o con reparse points: " + executable;
+        out.diagnostics << "Executable missing, unexpected or containing reparse points: " + executable;
         return failure();
     }
-    const QString descriptor = out.root + "/artestdev-staging.json";
+    const bool distributed = QFileInfo::exists(out.root + "/artest-authoring-sdk.json");
+    const QString descriptorName = distributed ? "artest-authoring-sdk.json" : "artestdev-staging.json";
+    const QString descriptor = out.root + '/' + descriptorName;
     QFile file(descriptor);
     if (!ordinary(descriptor) || !file.open(QIODevice::ReadOnly) || file.size() > 4 * 1024 * 1024) {
-        out.diagnostics << "Descriptor privado ausente, ilegible o inseguro: " + descriptor;
+        out.diagnostics << "Private descriptor missing, unreadable or unsafe: " + descriptor;
         return failure();
     }
     QJsonParseError parse;
     const auto document = QJsonDocument::fromJson(file.readAll(), &parse);
     const auto manifest = document.object();
+    if (distributed && (manifest.value("schema") != "artest.schema.authoring-sdk.v1" ||
+        manifest.value("kitVersion") != "0.5.0" || manifest.value("configuration") != "Release" ||
+        manifest.value("nativeBuildProfile").toInt() != 1)) {
+        out.diagnostics << "Incompatible authoring SDK declaration.";
+        return failure();
+    }
     const QString configuration = manifest.value("configuration").toString();
     const QJsonObject versions{{"nativeSdk", "0.4.1"}, {"pythonSdk", "0.2.1"}, {"qt", "6.8.3"}};
     const QJsonObject paths{{"executable", "ARTestDev.exe"}, {"nativeSdk", "native-sdk"}, {"projectTool", "python/tools/project.py"}, {"pythonTemplate", "python/templates/minimal"}};
@@ -74,31 +82,31 @@ Kit inspectStagingExecutable(const QString &executable) {
         manifest.value("internalVersion").toDouble() != 1 || manifest.value("platform") != "windows-x64" ||
         (configuration != "Debug" && configuration != "Release") ||
         manifest.value("components").toObject() != versions || manifest.value("paths").toObject() != paths) {
-        out.diagnostics << "Descriptor privado o versiones de componentes incompatibles.";
+        out.diagnostics << "Incompatible private descriptor or component versions.";
         return failure();
     }
     QSet<QString> expected;
-    if (!manifest.value("files").isArray() || manifest.value("files").toArray().isEmpty()) out.diagnostics << "Inventario ausente o vacío.";
+    if (!manifest.value("files").isArray() || manifest.value("files").toArray().isEmpty()) out.diagnostics << "Inventory missing or empty.";
     for (const QJsonValue &value : manifest.value("files").toArray()) {
         const auto record = value.toObject();
         const QString path = record.value("path").toString();
         const QString hash = record.value("sha256").toString();
         const QString key = path.toLower();
-        if (!relativeFile(path) || key == "artestdev-staging.json" || expected.contains(key) ||
+        if (!relativeFile(path) || key == descriptorName || expected.contains(key) ||
             !QRegularExpression("^[0-9a-f]{64}$").match(hash).hasMatch()) {
-            out.diagnostics << "Entrada de inventario inválida, duplicada o con escape: " + path;
+            out.diagnostics << "Invalid, duplicate or escaping inventory entry: " + path;
             continue;
         }
         expected.insert(key);
         const QString base = QFileInfo(path).fileName().toLower();
         if (base.startsWith("artestcli") || base.startsWith("artestengine") || base.startsWith("artestsdkvalidate") ||
             base == "python.exe" || base == "pythonw.exe" || base.startsWith("python3") || key.contains("/.venv/") || key.contains("/site-packages/"))
-            out.diagnostics << "Runtime o herramienta prohibida en staging: " + path;
+            out.diagnostics << "Prohibited runtime or tool in staging: " + path;
         QFile input(out.root + '/' + path);
         QCryptographicHash digest(QCryptographicHash::Sha256);
         if (!ordinary(input.fileName()) || !QFileInfo(input.fileName()).isFile() || !input.open(QIODevice::ReadOnly) ||
             !digest.addData(&input) || QString::fromLatin1(digest.result().toHex()) != hash)
-            out.diagnostics << "Archivo ausente, corrupto o inseguro: " + path;
+            out.diagnostics << "File missing, corrupt or unsafe: " + path;
     }
     const QString suffix = configuration == "Debug" ? "d" : "";
     QStringList required{"artestdev.exe", "native-sdk/sdk-version.json", "native-sdk/templates/artestextension/artestextensionstarter.vcxproj",
@@ -121,25 +129,29 @@ Kit inspectStagingExecutable(const QString &executable) {
         required << "native-sdk/include/artest/" + header;
     for (const QString &module : {QStringLiteral("core"), QStringLiteral("gui"), QStringLiteral("widgets"), QStringLiteral("concurrent")}) required << "qt6" + module + suffix + ".dll";
     required << "platforms/qwindows" + suffix + ".dll";
+    if (distributed) required << "first_use.md" << "notices/distribution-notices.md"
+        << "notices/lgpl-3.0.txt" << "notices/gpl-3.0.txt"
+        << "msvcp140.dll" << "msvcp140_1.dll" << "msvcp140_2.dll"
+        << "vcruntime140.dll" << "vcruntime140_1.dll";
     if (manifest.contains("nativeBuildProfile")) {
         if (manifest.value("nativeBuildProfile").toInt() != 1) out.diagnostics << "Unsupported native build profile";
         required << "artestdevnative.exe" << "native-sdk/build/native/artestdevnative.targets";
     }
-    for (const auto &path : required) if (!expected.contains(path)) out.diagnostics << "Recurso obligatorio fuera del inventario: " + path;
-    if (expected.size() != required.size()) out.diagnostics << "El inventario no coincide con los recursos del staging privado versión 1.";
+    for (const auto &path : required) if (!expected.contains(path)) out.diagnostics << "Required resource outside inventory: " + path;
+    if (expected.size() != required.size()) out.diagnostics << "The inventory does not match private staging version 1 resources.";
     QSet<QString> actual;
     scan(out.root, out.root, actual, out.diagnostics);
-    actual.remove("artestdev-staging.json");
-    if (actual != expected) out.diagnostics << "El árbol contiene archivos adicionales o faltantes respecto al inventario.";
+    actual.remove(descriptorName);
+    if (actual != expected) out.diagnostics << "The tree contains extra or missing files compared with the inventory.";
     QFile nativeVersion(out.root + "/native-sdk/sdk-version.json");
     if (nativeVersion.open(QIODevice::ReadOnly)) {
         const auto version = QJsonDocument::fromJson(nativeVersion.readAll()).object();
         if (version.value("sdkVersion") != "0.4.1" || version.value("engineApi") != "0.4" ||
             version.value("nativeExtensionAbi") != "0.2" || version.value("platform") != "windows-x64")
-            out.diagnostics << "Versión del SDK nativo incompatible con el descriptor privado.";
+            out.diagnostics << "Native SDK version is incompatible with the private descriptor.";
     }
     if (!out.diagnostics.isEmpty()) return failure();
-    out.version = "development-staging-1";
+    out.version = distributed ? "0.5.0" : "development-staging-1";
     out.nativeSdk = out.root + "/native-sdk";
     out.projectTool = out.root + "/python/tools/project.py";
     out.valid = true;

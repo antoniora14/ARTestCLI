@@ -23,78 +23,78 @@ namespace ARTestDev::Registration {
 void require(bool ok, const QString &message) { if (!ok) throw std::runtime_error(message.toUtf8().constData()); }
 QString absolute(const QString &p) { return QDir::cleanPath(QDir::fromNativeSeparators(QFileInfo(p).absoluteFilePath())); }
 void ordinary(const QString &path) {
-    require(QDir::isAbsolutePath(path) && !path.startsWith("//"), "Seleccione una ruta local absoluta: " + path);
+    require(QDir::isAbsolutePath(path) && !path.startsWith("//"), "Select an absolute local path: " + path);
     for (QString p = absolute(path);;) {
         const auto a = GetFileAttributesW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(p).utf16()));
-        require(a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT), "Reparse point: conserve e inspeccione " + p);
+        require(a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT), "Reparse point: preserve and inspect " + p);
         const auto parent = QFileInfo(p).absolutePath(); if (parent == p) break; p = parent;
     }
 }
 QByteArray read(const QString &p) {
-    ordinary(p); QFile f(p); require(f.open(QIODevice::ReadOnly) && f.size() <= 8 * 1024 * 1024, "No se puede leer (limite 8 MiB): " + p); const auto bytes = f.read(8 * 1024 * 1024 + 1); require(bytes.size() <= 8 * 1024 * 1024 && f.atEnd(), "JSON cambio/excede limite: " + p); return bytes;
+    ordinary(p); QFile f(p); require(f.open(QIODevice::ReadOnly) && f.size() <= 8 * 1024 * 1024, "Cannot read (8 MiB limit): " + p); const auto bytes = f.read(8 * 1024 * 1024 + 1); require(bytes.size() <= 8 * 1024 * 1024 && f.atEnd(), "JSON changed/exceeds limit: " + p); return bytes;
 }
 QJsonObject object(const QByteArray &b) {
-    require(b.size() <= 8 * 1024 * 1024, "JSON excede 8 MiB");
+    require(b.size() <= 8 * 1024 * 1024, "JSON exceeds 8 MiB");
     std::vector<std::set<std::string>> keys;
     auto callback = [&keys](int depth, nlohmann::json::parse_event_t event, nlohmann::json &value) {
-        require(depth < 64, "JSON demasiado profundo");
+        require(depth < 64, "JSON nesting too deep");
         if (event == nlohmann::json::parse_event_t::object_start) keys.emplace_back();
-        if (event == nlohmann::json::parse_event_t::key) require(keys.back().insert(value.get<std::string>()).second, "JSON ambiguo: clave duplicada");
+        if (event == nlohmann::json::parse_event_t::key) require(keys.back().insert(value.get<std::string>()).second, "Ambiguous JSON: duplicate key");
         if (event == nlohmann::json::parse_event_t::object_end) keys.pop_back();
         return true;
     };
     const auto checked = nlohmann::json::parse(b.constData(), b.constData() + b.size(), callback);
-    require(checked.is_object(), "Se requiere un objeto JSON");
+    require(checked.is_object(), "A JSON object is required");
     QJsonParseError error; const auto d = QJsonDocument::fromJson(b, &error);
-    require(error.error == QJsonParseError::NoError && d.isObject(), "JSON invalido"); return d.object();
+    require(error.error == QJsonParseError::NoError && d.isObject(), "Invalid JSON"); return d.object();
 }
 QJsonObject load(const QString &p) { return object(read(p)); }
 void write(const QString &p, const QByteArray &b) {
-    ordinary(p); require(QDir().mkpath(QFileInfo(p).absolutePath()), "Carpeta sin permiso de escritura: " + p);
+    ordinary(p); require(QDir().mkpath(QFileInfo(p).absolutePath()), "Folder is not writable: " + p);
     QSaveFile f(p); f.setDirectWriteFallback(false);
-    require(f.open(QIODevice::WriteOnly) && f.write(b) == b.size() && f.commit(), "No se puede publicar; compruebe permisos: " + p);
+    require(f.open(QIODevice::WriteOnly) && f.write(b) == b.size() && f.commit(), "Cannot publish; check permissions: " + p);
 }
 void save(const QString &p, const QJsonObject &v) { write(p, QJsonDocument(v).toJson(QJsonDocument::Compact)); }
 QString hash(const QByteArray &b) { return QString::fromLatin1(QCryptographicHash::hash(b, QCryptographicHash::Sha256).toHex()); }
 QString digest(const QString &p) {
     ordinary(p); QFile f(p); QCryptographicHash h(QCryptographicHash::Sha256);
-    require(f.open(QIODevice::ReadOnly) && f.size() <= 512LL * 1024 * 1024, "No se puede verificar (limite 512 MiB): " + p);
+    require(f.open(QIODevice::ReadOnly) && f.size() <= 512LL * 1024 * 1024, "Cannot verify (512 MiB limit): " + p);
     const auto expected = f.size(); qint64 remaining = expected;
-    while (remaining > 0) { const auto chunk = f.read(qMin<qint64>(remaining, 1024 * 1024)); require(!chunk.isEmpty(), "Lectura incompleta: " + p); h.addData(chunk); remaining -= chunk.size(); }
-    require(f.atEnd() && f.size() == expected, "Archivo cambio durante hash: " + p);
+    while (remaining > 0) { const auto chunk = f.read(qMin<qint64>(remaining, 1024 * 1024)); require(!chunk.isEmpty(), "Incomplete read: " + p); h.addData(chunk); remaining -= chunk.size(); }
+    require(f.atEnd() && f.size() == expected, "File changed during hashing: " + p);
     return QString::fromLatin1(h.result().toHex());
 }
 QJsonObject inventory(const QString &path) {
-    ordinary(path); require(QFileInfo(path).isDir(), "Falta el directorio: " + path);
+    ordinary(path); require(QFileInfo(path).isDir(), "Directory missing: " + path);
     QJsonObject result; QDirIterator it(path, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
     int count = 0; qint64 bytes = 0;
     while (it.hasNext()) {
         const auto p = it.next(); ordinary(p); const QFileInfo f(p);
-        require(++count <= 8192 && (bytes += f.isFile() ? f.size() : 0) <= 2LL * 1024 * 1024 * 1024, "Inventario excede 8192 entradas/2 GiB; conserve el destino");
+        require(++count <= 8192 && (bytes += f.isFile() ? f.size() : 0) <= 2LL * 1024 * 1024 * 1024, "Inventory exceeds 8192 entries/2 GiB; preserve destination");
         if (f.isFile()) result[QDir(path).relativeFilePath(p)] = digest(p);
-        else require(f.isDir(), "Archivo no regular: " + p);
+        else require(f.isDir(), "Non-regular file: " + p);
     }
     return result;
 }
 void copy(const QString &from, const QString &to) {
-    const auto before = inventory(from); ordinary(to); require(!QFileInfo::exists(to), "Destino ocupado: " + to);
-    require(QDir().mkpath(to), "No se puede crear: " + to);
+    const auto before = inventory(from); ordinary(to); require(!QFileInfo::exists(to), "Destination occupied: " + to);
+    require(QDir().mkpath(to), "Cannot create: " + to);
     QDirIterator it(from, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
     int count = 0;
     while (it.hasNext()) {
-        const auto p = it.next(); ordinary(p); require(++count <= 8192, "La fuente cambio durante copia");
+        const auto p = it.next(); ordinary(p); require(++count <= 8192, "Source changed during copy");
         const auto dest = to + '/' + QDir(from).relativeFilePath(p); ordinary(dest);
-        if (QFileInfo(p).isDir()) require(QDir().mkpath(dest), "No se puede crear: " + dest);
-        else { require(QDir().mkpath(QFileInfo(dest).absolutePath()), "No se puede crear carpeta"); QFile source(p), output(dest);
-            require(source.open(QIODevice::ReadOnly) && source.size() <= 512LL * 1024 * 1024 && output.open(QIODevice::WriteOnly | QIODevice::NewOnly), "No se puede copiar: " + p);
+        if (QFileInfo(p).isDir()) require(QDir().mkpath(dest), "Cannot create: " + dest);
+        else { require(QDir().mkpath(QFileInfo(dest).absolutePath()), "Cannot create folder"); QFile source(p), output(dest);
+            require(source.open(QIODevice::ReadOnly) && source.size() <= 512LL * 1024 * 1024 && output.open(QIODevice::WriteOnly | QIODevice::NewOnly), "Cannot copy: " + p);
             const auto expected = source.size(); qint64 remaining = expected;
-            while (remaining > 0) { const auto chunk = source.read(qMin<qint64>(remaining, 1024 * 1024)); require(!chunk.isEmpty() && output.write(chunk) == chunk.size(), "Copia incompleta: " + p); remaining -= chunk.size(); }
-            require(source.atEnd() && source.size() == expected && output.flush(), "Fuente cambio durante copia: " + p); }
+            while (remaining > 0) { const auto chunk = source.read(qMin<qint64>(remaining, 1024 * 1024)); require(!chunk.isEmpty() && output.write(chunk) == chunk.size(), "Incomplete copy: " + p); remaining -= chunk.size(); }
+            require(source.atEnd() && source.size() == expected && output.flush(), "Source changed during copy: " + p); }
     }
-    require(inventory(from) == before && inventory(to) == before, "La fuente cambio durante copia; candidato conservado: " + to);
+    require(inventory(from) == before && inventory(to) == before, "Source changed during copy; candidate preserved: " + to);
 }
 void move(const QString &from, const QString &to) {
-    ordinary(from); ordinary(to); require(!QFileInfo::exists(to) && QDir().rename(from, to), "No se puede renombrar; conserve journal: " + from + " -> " + to);
+    ordinary(from); ordinary(to); require(!QFileInfo::exists(to) && QDir().rename(from, to), "Cannot rename; preserve journal: " + from + " -> " + to);
 }
 QString configurationRoot() {
     const auto override = qEnvironmentVariable("ARTEST_SDK_CONFIG_ROOT");
@@ -104,15 +104,15 @@ QJsonObject registry(const QString &root) {
     ordinary(root); const auto path = root + "/installations.json";
     if (!QFileInfo::exists(path)) return {{"schema", "artest.schema.sdk-installations.v1"}, {"schemaVersion", 1}, {"profiles", QJsonObject{}}};
     const auto r = load(path);
-    require(r.value("schema") == "artest.schema.sdk-installations.v1" && r.value("schemaVersion") == 1 && r.value("profiles").isObject(), "Perfil local incompatible; conserve " + path);
-    require(r.value("profiles").toObject().size() <= 64, "Mas de 64 perfiles; seleccion manual requerida"); return r;
+    require(r.value("schema") == "artest.schema.sdk-installations.v1" && r.value("schemaVersion") == 1 && r.value("profiles").isObject(), "Incompatible local profile; preserve " + path);
+    require(r.value("profiles").toObject().size() <= 64, "More than 64 profiles; manual selection required"); return r;
 }
 QJsonObject manualProfile(const QString &path, const QString &root) {
     const auto cli = absolute(QFileInfo(path).isDir() ? path + "/ARTestCLI.exe" : path);
     const auto profiles = registry(root).value("profiles").toObject(); QJsonObject matched;
     for (auto it = profiles.begin(); it != profiles.end(); ++it) {
         if (absolute(it.value().toObject().value("cli").toString()).compare(cli, Qt::CaseInsensitive) == 0) {
-            require(matched.isEmpty(), "Hay varios perfiles para este CLI; seleccione uno de la lista.");
+            require(matched.isEmpty(), "Multiple profiles exist for this CLI; select one from the list.");
             matched = it.value().toObject(); matched["name"] = it.key();
         }
     }
@@ -141,20 +141,20 @@ QList<QJsonObject> candidates(const QString &root) {
 }
 static bool nested(const QString &a, const QString &b) { return a.compare(b, Qt::CaseInsensitive) == 0 || a.startsWith(b + '/', Qt::CaseInsensitive); }
 void checkProfile(const QJsonObject &p) {
-    require(QRegularExpression("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").match(p.value("name").toString()).hasMatch(), "Nombre de perfil invalido");
-    for (const auto &key : {"cli", "engine", "catalog", "configuration"}) { require(!p.value(key).toString().isEmpty(), "Perfil incompleto"); ordinary(p.value(key).toString()); }
+    require(QRegularExpression("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").match(p.value("name").toString()).hasMatch(), "Invalid profile name");
+    for (const auto &key : {"cli", "engine", "catalog", "configuration"}) { require(!p.value(key).toString().isEmpty(), "Incomplete profile"); ordinary(p.value(key).toString()); }
     const auto cli = absolute(p.value("cli").toString()), engine = absolute(p.value("engine").toString());
     require(QFileInfo(cli).fileName().compare("ARTestCLI.exe", Qt::CaseInsensitive) == 0 && QFileInfo(cli).isFile() && QFileInfo(engine).isFile() &&
-        engine.compare(QFileInfo(cli).absolutePath() + "/ARTestEngine.dll", Qt::CaseInsensitive) == 0, "Seleccione una instalacion separada con ARTestCLI.exe y ARTestEngine.dll adyacentes");
+        engine.compare(QFileInfo(cli).absolutePath() + "/ARTestEngine.dll", Qt::CaseInsensitive) == 0, "Select a separate installation with adjacent ARTestCLI.exe and ARTestEngine.dll");
     const auto catalog = absolute(p.value("catalog").toString()), config = absolute(p.value("configuration").toString());
     require(!nested(catalog, config) && !nested(config, catalog) && QFileInfo(catalog).absolutePath() != catalog && QFileInfo(config).absolutePath() != config,
-        "Catalogo y configuracion deben ser carpetas separadas, no anidadas");
-    require(!nested(cli, catalog) && !nested(engine, catalog) && !nested(cli, config) && !nested(engine, config), "El runtime debe estar fuera de las salidas de registro");
+        "Catalog and configuration must be separate folders, not nested");
+    require(!nested(cli, catalog) && !nested(engine, catalog) && !nested(cli, config) && !nested(engine, config), "The runtime must be outside registration outputs");
 }
 Lock::Lock(const QString &path) {
-    ordinary(path); require(QDir().mkpath(QFileInfo(path).absolutePath()), "No se puede crear carpeta de lock");
+    ordinary(path); require(QDir().mkpath(QFileInfo(path).absolutePath()), "Cannot create lock folder");
     handle_ = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    require(handle_ != INVALID_HANDLE_VALUE, "Destino ocupado o sin permisos; no se intento elevar: " + path);
+    require(handle_ != INVALID_HANDLE_VALUE, "Destination occupied or inaccessible; no elevation attempted: " + path);
 }
 Lock::~Lock() { CloseHandle(handle_); }
 static QJsonObject record(const QString &path, const QJsonObject &value) {
@@ -165,21 +165,21 @@ static QJsonObject record(const QString &path, const QJsonObject &value) {
 }
 static void checkRecord(const QJsonObject &r, const QString &path) {
     QStringList expected{"path", "hadPrevious", "previousBase64", "previousSha256", "newBase64", "newSha256"}; expected.sort();
-    require(r.keys() == expected, "Snapshot con campos desconocidos o ausentes; conservado");
-    for (const auto &key : {"path", "previousBase64", "previousSha256", "newBase64", "newSha256"}) require(r.value(key).isString(), "Tipo invalido en snapshot");
-    require(r.size() == 6 && r.value("path").isString() && absolute(r.value("path").toString()) == absolute(path) && r.value("hadPrevious").isBool(), "Snapshot ajeno o incompleto");
+    require(r.keys() == expected, "Snapshot has unknown or missing fields; preserved");
+    for (const auto &key : {"path", "previousBase64", "previousSha256", "newBase64", "newSha256"}) require(r.value(key).isString(), "Invalid type in snapshot");
+    require(r.size() == 6 && r.value("path").isString() && absolute(r.value("path").toString()) == absolute(path) && r.value("hadPrevious").isBool(), "Foreign or incomplete snapshot");
     ordinary(path);
     for (const auto &prefix : {QString("previous"), QString("new")}) {
         const auto encoded = r.value(prefix + "Base64").toString().toLatin1(); const auto bytes = QByteArray::fromBase64(encoded);
-        require(bytes.toBase64() == encoded && (prefix == "previous" && !r.value("hadPrevious").toBool() ? bytes.isEmpty() && r.value(prefix + "Sha256") == "" : hash(bytes) == r.value(prefix + "Sha256")), "Snapshot corrupto; conserve journal");
+        require(bytes.toBase64() == encoded && (prefix == "previous" && !r.value("hadPrevious").toBool() ? bytes.isEmpty() && r.value(prefix + "Sha256") == "" : hash(bytes) == r.value(prefix + "Sha256")), "Corrupt snapshot; preserve journal");
     }
-    if (QFileInfo::exists(path)) { const auto h = hash(read(path)); require(h == r.value("newSha256") || (r.value("hadPrevious").toBool() && h == r.value("previousSha256")), "Archivo cambiado por otro escritor: " + path); }
-    else require(!r.value("hadPrevious").toBool(), "Falta archivo previo: " + path);
+    if (QFileInfo::exists(path)) { const auto h = hash(read(path)); require(h == r.value("newSha256") || (r.value("hadPrevious").toBool() && h == r.value("previousSha256")), "File changed by another writer: " + path); }
+    else require(!r.value("hadPrevious").toBool(), "Previous file missing: " + path);
 }
 static void putRecord(const QJsonObject &r, bool previous) {
     const auto path = r.value("path").toString(); checkRecord(r, path);
     if (previous && !r.value("hadPrevious").toBool()) {
-        if (QFileInfo::exists(path)) require(QFile::remove(path), "No se pudo restaurar ausencia: " + path);
+        if (QFileInfo::exists(path)) require(QFile::remove(path), "Could not restore absence: " + path);
     } else write(path, QByteArray::fromBase64(r.value(previous ? "previousBase64" : "newBase64").toString().toLatin1()));
 }
 Transaction::Transaction(QJsonObject p, QString root) : profile_(std::move(p)), root_(absolute(root)) {
@@ -187,35 +187,35 @@ Transaction::Transaction(QJsonObject p, QString root) : profile_(std::move(p)), 
     for (const auto &k : {"cli", "engine", "catalog", "configuration"}) profile_[k] = absolute(profile_.value(k).toString());
     selectionLock_ = std::make_unique<Lock>(root_ + "/.artest-installations.lock");
     const auto config = profile_.value("configuration").toString();
-    require(!nested(root_ + "/installations.json", profile_.value("catalog").toString()), "Perfil local dentro del catalogo");
+    require(!nested(root_ + "/installations.json", profile_.value("catalog").toString()), "Local profile is inside catalog");
     targetLock_ = std::make_unique<Lock>(QFileInfo(config).absolutePath() + "/." + QFileInfo(config).fileName() + ".artest-register.lock");
-    require(QDir().mkpath(config) && QDir().mkpath(QFileInfo(profile_.value("catalog").toString()).absolutePath()), "Destino sin permisos de escritura");
+    require(QDir().mkpath(config) && QDir().mkpath(QFileInfo(profile_.value("catalog").toString()).absolutePath()), "Destination is not writable");
     journalPath_ = config + "/.artest-register-transaction.json";
 }
 void Transaction::phase(const QString &v) { journal_["phase"] = v; save(journalPath_, journal_); }
 QString Transaction::candidate() const { return journal_.value("candidate").toString(); }
 QString Transaction::mapping() const { return profile_.value("configuration").toString() + "/.artest-register-scratch." + journal_.value("token").toString() + "/python-environments.json"; }
 void Transaction::validateJournal(const QJsonObject &j, bool recovering) const {
-    require(j.size() == 13 && j.value("schema") == "artest.schema.sdk-registration-transaction.v1" && j.value("schemaVersion") == 1 && j.value("installation") == profile_.value("name") && j.value("hadCatalog").isBool(), "Journal incompatible o ajeno; conservado");
+    require(j.size() == 13 && j.value("schema") == "artest.schema.sdk-registration-transaction.v1" && j.value("schemaVersion") == 1 && j.value("installation") == profile_.value("name") && j.value("hadCatalog").isBool(), "Incompatible or foreign journal; preserved");
     const auto token = j.value("token").toString(), phaseValue = j.value("phase").toString();
-    require(QRegularExpression("^[0-9a-f]{32}$").match(token).hasMatch() && QStringList{"prepared", "backingUp", "promoting", "writingState", "writingProfile", "committed"}.contains(phaseValue), "Fase/token invalido");
-    const auto p = j.value("profile").toObject(); require(p.size() == 5 && absolute(p.value("registry").toString()) == root_ + "/installations.json", "Journal de otro perfil");
-    for (const auto &k : {"cli", "engine", "catalog", "configuration"}) require(absolute(p.value(k).toString()) == profile_.value(k), "Journal de otro destino");
+    require(QRegularExpression("^[0-9a-f]{32}$").match(token).hasMatch() && QStringList{"prepared", "backingUp", "promoting", "writingState", "writingProfile", "committed"}.contains(phaseValue), "Invalid phase/token");
+    const auto p = j.value("profile").toObject(); require(p.size() == 5 && absolute(p.value("registry").toString()) == root_ + "/installations.json", "Journal belongs to another profile");
+    for (const auto &k : {"cli", "engine", "catalog", "configuration"}) require(absolute(p.value(k).toString()) == profile_.value(k), "Journal belongs to another destination");
     const auto catalog = profile_.value("catalog").toString(), config = profile_.value("configuration").toString();
     const auto prefix = QFileInfo(catalog).absolutePath() + "/." + QFileInfo(catalog).fileName();
-    require(absolute(j.value("catalog").toString()) == catalog && absolute(j.value("candidate").toString()) == prefix + ".artest-candidate." + token && absolute(j.value("backup").toString()) == prefix + ".artest-backup." + token, "Rutas ajenas en journal");
+    require(absolute(j.value("catalog").toString()) == catalog && absolute(j.value("candidate").toString()) == prefix + ".artest-candidate." + token && absolute(j.value("backup").toString()) == prefix + ".artest-backup." + token, "Foreign paths in journal");
     for (const auto &k : {"catalog", "candidate", "backup"}) ordinary(j.value(k).toString());
     for (const auto &k : {"previousCatalogInventory", "candidateCatalogInventory"}) {
-        require(j.value(k).isObject(), "Falta inventario"); const auto inv = j.value(k).toObject(); require(inv.size() <= 8192, "Inventario demasiado grande");
-        for (auto it = inv.begin(); it != inv.end(); ++it) require(!it.key().isEmpty() && !QDir::isAbsolutePath(it.key()) && !it.key().contains('\\') && !it.key().split('/').contains("..") && QRegularExpression("^[0-9a-f]{64}$").match(it.value().toString()).hasMatch(), "Inventario invalido");
+        require(j.value(k).isObject(), "Inventory missing"); const auto inv = j.value(k).toObject(); require(inv.size() <= 8192, "Inventory too large");
+        for (auto it = inv.begin(); it != inv.end(); ++it) require(!it.key().isEmpty() && !QDir::isAbsolutePath(it.key()) && !it.key().contains('\\') && !it.key().split('/').contains("..") && QRegularExpression("^[0-9a-f]{64}$").match(it.value().toString()).hasMatch(), "Invalid inventory");
     }
-    require(j.value("hadCatalog").toBool() || j.value("previousCatalogInventory").toObject().isEmpty(), "Inventario previo sin ownership");
-    const auto files = j.value("files").toObject(); require(files.size() == 3, "Snapshots incompletos");
+    require(j.value("hadCatalog").toBool() || j.value("previousCatalogInventory").toObject().isEmpty(), "Previous inventory has no ownership");
+    const auto files = j.value("files").toObject(); require(files.size() == 3, "Incomplete snapshots");
     checkRecord(files.value("state").toObject(), config + "/registrations.json"); checkRecord(files.value("mapping").toObject(), config + "/python-environments.json"); checkRecord(files.value("profile").toObject(), root_ + "/installations.json");
     const auto c = j.value("candidate").toString(), b = j.value("backup").toString();
     const bool C = QFileInfo::exists(c), B = QFileInfo::exists(b), A = QFileInfo::exists(catalog), had = j.value("hadCatalog").toBool();
-    if (C) require(inventory(c) == j.value("candidateCatalogInventory").toObject(), "Candidato alterado; conservado");
-    if (B) require(had && inventory(b) == j.value("previousCatalogInventory").toObject(), "Backup alterado; conservado");
+    if (C) require(inventory(c) == j.value("candidateCatalogInventory").toObject(), "Candidate changed; preserved");
+    if (B) require(had && inventory(b) == j.value("previousCatalogInventory").toObject(), "Backup changed; preserved");
     if (recovering) return;
     const bool old = A && had && inventory(catalog) == j.value("previousCatalogInventory").toObject();
     const bool next = A && inventory(catalog) == j.value("candidateCatalogInventory").toObject();
@@ -225,17 +225,17 @@ void Transaction::validateJournal(const QJsonObject &j, bool recovering) const {
     if (phaseValue == "promoting") valid = (C != next) && (had == B) && (!A || next);
     if (phaseValue == "writingState" || phaseValue == "writingProfile") valid = !C && next && (had == B);
     if (phaseValue == "committed") valid = !C && next && (!B || had);
-    require(valid, "Topologia ambigua; conserve journal, catalogo y backups");
-    if (phaseValue == "committed") for (const auto &key : {"state", "mapping", "profile"}) { const auto r = files.value(key).toObject(); require(hash(read(r.value("path").toString())) == r.value("newSha256"), "Seleccion committed alterada"); }
+    require(valid, "Ambiguous topology; preserve journal, catalog and backups");
+    if (phaseValue == "committed") for (const auto &key : {"state", "mapping", "profile"}) { const auto r = files.value(key).toObject(); require(hash(read(r.value("path").toString())) == r.value("newSha256"), "Committed selection changed"); }
 }
 void Transaction::recover() {
     const auto cursorPath = journalPath_ + ".recovery";
     if (!QFileInfo::exists(journalPath_)) {
         if (QFileInfo::exists(cursorPath)) {
             const auto cursor = load(cursorPath);
-            require(cursor.size() == 4 && cursor.value("format") == "ARTestDev.RegistrationRecovery.1" && cursor.value("step") == "done" && QRegularExpression("^[0-9a-f]{32}$").match(cursor.value("token").toString()).hasMatch(), "Cursor huerfano; conserve evidencia para inspeccion");
+            require(cursor.size() == 4 && cursor.value("format") == "ARTestDev.RegistrationRecovery.1" && cursor.value("step") == "done" && QRegularExpression("^[0-9a-f]{32}$").match(cursor.value("token").toString()).hasMatch(), "Orphaned cursor; preserve evidence for inspection");
             const auto archived = journalPath_ + ".rolled-back." + cursor.value("token").toString();
-            require(hash(read(archived)) == cursor.value("journalSha256"), "Archivo de recuperacion alterado");
+            require(hash(read(archived)) == cursor.value("journalSha256"), "Recovery file changed");
             move(cursorPath, cursorPath + ".done." + cursor.value("token").toString());
         }
         return;
@@ -244,7 +244,7 @@ void Transaction::recover() {
     const auto catalog = journal_.value("catalog").toString(), c = candidate(), backup = journal_.value("backup").toString();
     const auto token = journal_.value("token").toString();
     if (QFileInfo::exists(cursorPath)) {
-        cursor = load(cursorPath); require(cursor.size() == 4 && cursor.value("format") == "ARTestDev.RegistrationRecovery.1" && cursor.value("journalSha256") == hash(bytes) && cursor.value("token") == token, "Cursor de recuperacion corrupto; conservado");
+        cursor = load(cursorPath); require(cursor.size() == 4 && cursor.value("format") == "ARTestDev.RegistrationRecovery.1" && cursor.value("journalSha256") == hash(bytes) && cursor.value("token") == token, "Corrupt recovery cursor; preserved");
         validateJournal(journal_, true);
     } else {
         validateJournal(journal_, false);
@@ -256,58 +256,58 @@ void Transaction::recover() {
     auto advance = [&](const QString &step) { cursor["step"] = step; save(cursorPath, cursor); };
     const auto previous = journal_.value("previousCatalogInventory").toObject(), next = journal_.value("candidateCatalogInventory").toObject();
     if (cursor.value("step") == "unpromote") {
-        if (QFileInfo::exists(catalog)) { require(!QFileInfo::exists(c) && inventory(catalog) == next, "Rollback ambiguo"); move(catalog, c); }
-        else require(QFileInfo::exists(c) && inventory(c) == next, "Falta candidato durante rollback");
+        if (QFileInfo::exists(catalog)) { require(!QFileInfo::exists(c) && inventory(catalog) == next, "Ambiguous rollback"); move(catalog, c); }
+        else require(QFileInfo::exists(c) && inventory(c) == next, "Candidate missing during rollback");
         advance("restore");
     }
     if (cursor.value("step") == "restore") {
         if (journal_.value("hadCatalog").toBool()) {
-            if (QFileInfo::exists(backup)) { require(!QFileInfo::exists(catalog) && inventory(backup) == previous, "Restauracion ambigua"); move(backup, catalog); }
-            else require(QFileInfo::exists(catalog) && inventory(catalog) == previous, "No se puede demostrar catalogo anterior");
-        } else require(!QFileInfo::exists(catalog), "Catalogo ajeno durante rollback");
+            if (QFileInfo::exists(backup)) { require(!QFileInfo::exists(catalog) && inventory(backup) == previous, "Ambiguous restoration"); move(backup, catalog); }
+            else require(QFileInfo::exists(catalog) && inventory(catalog) == previous, "Cannot verify previous catalog");
+        } else require(!QFileInfo::exists(catalog), "Foreign catalog during rollback");
         advance("files");
     }
     if (cursor.value("step") == "files" || cursor.value("step") == "done") {
-        require(!QFileInfo::exists(backup) && (journal_.value("hadCatalog").toBool() ? QFileInfo::exists(catalog) && inventory(catalog) == previous : !QFileInfo::exists(catalog)), "Topologia de recuperacion alterada; conserve evidencia");
+        require(!QFileInfo::exists(backup) && (journal_.value("hadCatalog").toBool() ? QFileInfo::exists(catalog) && inventory(catalog) == previous : !QFileInfo::exists(catalog)), "Recovery topology changed; preserve evidence");
     }
     if (cursor.value("step") == "files") {
         const auto files = journal_.value("files").toObject(); for (const auto &k : {"state", "mapping", "profile"}) putRecord(files.value(k).toObject(), true);
         advance("done");
     }
-    require(cursor.value("step") == "done", "Fase de recuperacion desconocida");
+    require(cursor.value("step") == "done", "Unknown recovery phase");
     for (const auto &key : {"state", "mapping", "profile"}) {
         const auto record = journal_.value("files").toObject().value(key).toObject();
         const auto path = record.value("path").toString();
-        require(record.value("hadPrevious").toBool() ? QFileInfo::exists(path) && hash(read(path)) == record.value("previousSha256") : !QFileInfo::exists(path), "Restauracion de seleccion no confirmada; conserve journal");
+        require(record.value("hadPrevious").toBool() ? QFileInfo::exists(path) && hash(read(path)) == record.value("previousSha256") : !QFileInfo::exists(path), "Selection restoration unconfirmed; preserve journal");
     }
     move(journalPath_, journalPath_ + ".rolled-back." + token);
     move(cursorPath, cursorPath + ".done." + token);
     journal_ = {};
 }
 void Transaction::stage(const QString &package, const QString &receipt, const QString &revision, const QString &extension, const QString &language) {
-    require(!QFileInfo::exists(journalPath_), "Recuperacion pendiente");
+    require(!QFileInfo::exists(journalPath_), "Recovery pending");
     const auto catalog = profile_.value("catalog").toString(), config = profile_.value("configuration").toString();
     const auto statePath = config + "/registrations.json", mappingPath = config + "/python-environments.json";
     auto state = QFileInfo::exists(statePath) ? load(statePath) : QJsonObject{{"schema", "artest.schema.sdk-registration-state.v1"}, {"schemaVersion", 1}, {"registrations", QJsonObject{}}};
-    require(state.value("schema") == "artest.schema.sdk-registration-state.v1" && state.value("schemaVersion") == 1 && state.value("registrations").isObject(), "Estado de registro incompatible");
+    require(state.value("schema") == "artest.schema.sdk-registration-state.v1" && state.value("schemaVersion") == 1 && state.value("registrations").isObject(), "Incompatible registration state");
     auto registrations = state.value("registrations").toObject(); const auto prior = registrations.value(extension).toObject();
     auto associations = QFileInfo::exists(mappingPath) ? load(mappingPath) : QJsonObject{};
     const auto packageName = "registered-" + hash(extension.toUtf8()).left(16), token = QUuid::createUuid().toString(QUuid::Id128);
     const auto prefix = QFileInfo(catalog).absolutePath() + "/." + QFileInfo(catalog).fileName();
     const auto c = prefix + ".artest-candidate." + token, backup = prefix + ".artest-backup." + token;
     const bool had = QFileInfo::exists(catalog); const auto previous = had ? inventory(catalog) : QJsonObject{};
-    if (had) copy(catalog, c); else require(QDir().mkpath(c), "No se puede crear candidato");
+    if (had) copy(catalog, c); else require(QDir().mkpath(c), "Cannot create candidate");
     QSet<QString> ids; QString active;
     for (const auto &dir : QDir(c).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
         const auto path = c + '/' + dir + "/artest-extension.json"; if (!QFileInfo::exists(path)) continue;
-        const auto id = load(path).value("extensionId").toString(); require(!id.isEmpty() && !ids.contains(id), "IDs duplicados en catalogo; no se publico"); ids.insert(id); if (id == extension) active = dir;
+        const auto id = load(path).value("extensionId").toString(); require(!id.isEmpty() && !ids.contains(id), "Duplicate IDs in catalog; not published"); ids.insert(id); if (id == extension) active = dir;
     }
     if (!active.isEmpty()) {
-        require(!prior.isEmpty() && active == packageName && prior.value("packageName") == active && inventory(c + '/' + active) == prior.value("inventory").toObject(), "Colision de identidad u ownership alterado; no se reemplaza el paquete");
+        require(!prior.isEmpty() && active == packageName && prior.value("packageName") == active && inventory(c + '/' + active) == prior.value("inventory").toObject(), "Identity collision or changed ownership; package is not replaced");
         move(c + '/' + active, prefix + ".artest-retired-package." + token);
-    } else require(prior.isEmpty(), "Estado sin paquete activo; requiere inspeccion");
-    require(!QFileInfo::exists(c + '/' + packageName), "Nombre de carpeta ocupado por archivos ajenos"); copy(package, c + '/' + packageName);
-    const auto manifest = load(package + "/artest-extension.json"); require(manifest.value("extensionId") == extension, "Identidad de paquete distinta del proyecto");
+    } else require(prior.isEmpty(), "State has no active package; inspection required");
+    require(!QFileInfo::exists(c + '/' + packageName), "Folder name occupied by foreign files"); copy(package, c + '/' + packageName);
+    const auto manifest = load(package + "/artest-extension.json"); require(manifest.value("extensionId") == extension, "Package identity differs from project");
     if (language == "python") associations[extension] = receipt; else associations.remove(extension);
     if (prior.value("revisionId") != revision || prior.value("inventory").toObject() != inventory(package)) registrations[extension] = QJsonObject{{"language", language}, {"packageName", packageName}, {"revisionId", revision}, {"version", manifest.value("version")}, {"package", package}, {"receipt", receipt.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(receipt)}, {"inventory", inventory(package)}, {"registeredAtUtc", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)}};
     state["registrations"] = registrations;
@@ -328,7 +328,7 @@ QString Transaction::commit() {
     validateJournal(journal_, false); phase("writingProfile"); putRecord(journal_.value("files").toObject().value("profile").toObject(), false);
     phase("committed");
     try { recover(); }
-    catch (const std::exception &e) { return "Publicacion committed; archivo de evidencia pendiente: " + QString::fromUtf8(e.what()); }
+    catch (const std::exception &e) { return "Publication committed; evidence archive pending: " + QString::fromUtf8(e.what()); }
     return {};
 }
 }

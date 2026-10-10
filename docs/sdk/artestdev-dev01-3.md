@@ -1,179 +1,176 @@
-# DEV-01.3 — Preparación Python privada para Integrate
+# DEV-01.3 — private Python preparation for Integrate
 
-Estado: **DEV-01.3 ACCEPTED**, según la decisión previa del Architect. DEV-01.1, DEV-01.2
-y DEV-01.2-A permanecen ACCEPTED. No se habilitó Integrate ni se añadió Prepare,
-Build, registro, ejecución de Test plans o funcionalidad de Studio.
+Status: **DEV-01.3 ACCEPTED**, according to the Architect's previous decision.
+DEV-01.1, DEV-01.2 and DEV-01.2-A remain ACCEPTED. Integrate was not enabled, and
+no Prepare, Build, registration, Test plan execution or Studio functionality was added.
 
-`PreparationService` recibe la selección local actual de Python (la misma que
-Generate/Edit guarda), revalida los recursos desde el ejecutable instalado y
-ejecuta el adaptador privado `python/tools/prepare.py`. El SDK no se selecciona
-por CWD, PATH ni preferencias. La validación del inventario corre fuera del hilo
-de UI; la operación y sus descendientes se supervisan sin shell ni PowerShell.
-La UI existente no llama todavía a este servicio: lo activan sus pruebas.
+`PreparationService` receives the current local Python selection (the same one
+saved by Generate/Edit), revalidates resources relative to the installed executable,
+and runs the private `python/tools/prepare.py` adapter. The SDK is not selected
+through CWD, PATH or preferences. Inventory validation runs outside the UI thread;
+the operation and its descendants are supervised without a shell or PowerShell.
+The existing UI does not yet call this service: its tests activate it.
 
-El adaptador delega configuración y preparación a `project.py`, y empaquetado,
-venv, instalación offline, recibos e inventarios a `package.py`. El lector público
-`load_project` conserva exactamente su firma y exigencia de `cliExecutable`.
-Su implementación privada permite inyectar Python y wheel sólo en memoria para
-preparación; CLI puede estar ausente en esa ruta. No crea rutas ficticias ni
-escribe configuración portable/local, rutas del fabricante o preferencias.
-Las operaciones públicas que necesitan CLI conservan sus comprobaciones.
+The adapter delegates configuration and preparation to `project.py`, and packaging,
+venv, offline installation, receipts and inventories to `package.py`. The public
+`load_project` reader retains exactly its signature and `cliExecutable` requirement.
+Its private implementation allows Python and wheel injection only in memory for
+preparation; CLI can be absent on that path. It neither creates fictitious paths
+nor writes portable/local configuration, vendor paths or preferences. Public
+operations requiring CLI retain their checks.
 
-Archivos de esta entrega (los demás cambios del working tree son previos):
+Files in this delivery (other working-tree changes predate it):
 
-| Área | Archivos |
+| Area | Files |
 | --- | --- |
-| Servicio y contención | `source/ARTestDev/PreparationService.h/.cpp`, `TreeProcess.h/.cpp` |
-| Delegación Python | `source/ARTestDev/resources/prepare.py`, `source/ARTest.Python/tools/project.py` |
+| Service and containment | `source/ARTestDev/PreparationService.h/.cpp`, `TreeProcess.h/.cpp` |
+| Python delegation | `source/ARTestDev/resources/prepare.py`, `source/ARTest.Python/tools/project.py` |
 | Staging | `source/ARTestDev/StageDevelopment.ps1`, `SdkLocation.cpp`, `resources/STAGING-NOTICES.md` |
-| Build y pruebas | `source/ARTestDev/CMakeLists.txt`, `tests/PreparationTests.cpp`, `tests/StageDevelopmentTests.ps1`, `source/ARTest.Python/tests/test_project.py` |
-| Documentación | `docs/planning/artestdev-roadmap.md`, `docs/sdk/artestdev-dev01-2.md`, esta guía |
+| Build and tests | `source/ARTestDev/CMakeLists.txt`, `tests/PreparationTests.cpp`, `tests/StageDevelopmentTests.ps1`, `source/ARTest.Python/tests/test_project.py` |
+| Documentation | `docs/planning/artestdev-roadmap.md`, `docs/sdk/artestdev-dev01-2.md`, this guide |
 
-La identidad sigue siendo la de preparación existente y añade dentro de sus
-entradas privadas el hash del adaptador y el inventario offline. No cambia el
-formato de recibos, manifiestos, ABI/API ni IPC de Engine. Fuentes, lock, SDK,
-intérprete/runtime, venv/ensurepip y herramientas participan; el Test plan no.
-Las revisiones quedan en `.artest/stage3/revisions/<identity>` desde su creación.
-No se trasladan entornos ni se parchean launchers. La reutilización vuelve a
-verificar entradas, recibos e inventarios y no reinstala dependencias.
-El adaptador conserva también los candidatos fallidos en su ubicación definitiva,
-con evidencia privada en `incomplete` y el marcador de `work` que bloquea nuevos
-intentos. No aplica el traslado de cuarentena del flujo histórico, cuyo
-comportamiento público permanece intacto.
+Identity remains the existing preparation identity, adding the adapter hash and
+offline inventory to its private inputs. Receipt/manifest formats, Engine ABI/API
+and IPC are unchanged. Sources, lock, SDK, interpreter/runtime, venv/ensurepip
+and tools participate; the Test plan does not. Revisions remain in
+`.artest/stage3/revisions/<identity>` from creation. Environments are not moved,
+and launchers are not patched. Reuse verifies inputs, receipts and inventories
+again without reinstalling dependencies. Failed candidates also remain in their
+final location, with private evidence in `incomplete` and a `work` marker blocking
+new attempts. The adapter does not apply the historical workflow's quarantine
+move; that public behavior remains intact.
 
-## Contención y publicación
+## Containment and publication
 
-El proceso empieza suspendido, entra en un Job con kill-on-close y sólo entonces
-se reanuda. Los handles heredados se limitan a stdin/stdout/stderr. El lanzamiento
-desacoplado de consola evita contar un host de consola como trabajo Python.
-La salida retenida se limita a 256 KiB, cada lectura a bloques acotados y el
-tiempo por defecto a cinco minutos (máximo configurable privado: treinta minutos).
-Se conserva `ProcessAdapter` para las operaciones aceptadas de Generate/Edit.
+The process starts suspended, enters a kill-on-close Job, and only then resumes.
+Inherited handles are limited to stdin/stdout/stderr. Detached console launch
+avoids counting a console host as Python work. Retained output is limited to
+256 KiB, each read uses bounded blocks, and the default timeout is five minutes
+(private configurable maximum: thirty minutes). `ProcessAdapter` remains in use
+for accepted Generate/Edit operations.
 
-Antes de llamar al publicador existente, el adaptador espera autorización privada
-por stdin. El supervisor sólo la concede cuando queda un proceso en el Job, no
-hay cancelación ni timeout y queda espacio para el resultado. Éste es el punto de
-compromiso: después se informa el resultado de publicación, no una cancelación
-tardía. Si publicar no concluye en cinco segundos, se informa estado no confirmado
-y se mantiene el servicio ocupado hasta observar la salida real. Un fallo al
-liberar el lock después de publicar se informa como publicación completada con
-diagnóstico de recuperación; no se afirma que la selección anterior siga activa.
+Before calling the existing publisher, the adapter waits for private authorization
+on stdin. The supervisor grants it only when one process remains in the Job,
+there is no cancellation or timeout, and space remains for the result. This is
+the commitment point: afterward, the publication outcome is reported rather than
+a late cancellation. If publication does not finish within five seconds, its state
+is reported as unconfirmed, and the service remains busy until actual exit is
+observed. A lock-release failure after publication is reported as completed
+publication with a recovery diagnostic; it does not claim the previous selection
+remains active.
 
-Cancelar, timeout o exceso de salida antes del compromiso terminan todo el Job.
-Sólo se declara terminación confirmada después de observar cero procesos y salida
-del principal. Si no se confirma en dos segundos, se informa
-`TerminationUnconfirmed`, se bloquea otra operación y se sigue supervisando.
-Los locks y marcadores de un proceso interrumpido se conservan: el servicio no
-los borra ni reintenta automáticamente. El siguiente intento los rechaza con
-diagnóstico de inspección. La destrucción del propietario cierra el Job; no
-convierte la falta de observación final en una cancelación confirmada.
-La contención es para procesos de autoría confiables, no un sandbox contra código
-malicioso del mismo usuario. El soporte sigue limitado a Windows x64; no implica
-portabilidad Linux, aceptación de hardware ni integración con un runtime.
+Cancellation, timeout or excessive output before commitment terminate the whole
+Job. Termination is confirmed only after observing zero processes and root-process
+exit. If that is not confirmed within two seconds, `TerminationUnconfirmed` is
+reported, another operation is blocked, and supervision continues. Locks and
+markers from an interrupted process are preserved: the service does not delete
+them or retry automatically. The next attempt rejects them with an inspection
+diagnostic. Destroying the owner closes the Job; it does not turn a missing final
+observation into confirmed cancellation. Containment is for trusted authoring
+processes, not a sandbox against malicious code from the same user. Support remains
+Windows x64 only; this does not imply Linux portability, hardware acceptance or
+integration with a runtime.
 
-## Recursos y límites offline
+## Offline resources and limits
 
-El staging nuevo tiene 51 archivos inventariados: los 43 recursos anteriores,
-el adaptador privado, tres archivos de `artest_sdk`, el wheel SDK 0.2.0, protobuf
-6.33.4, pywin32 311 y el inventario offline existente. Los tres wheels se toman
-de una ruta de mantenimiento explícita y se verifican contra hashes fijados;
-no se descarga nada. Se conserva el inventario estricto de los kits históricos.
-No se incluyen CLI, Engine, intérprete, entornos preparados ni outputs de proyectos.
-El wheel SDK contiene sus módulos necesarios para instalar el SDK/host Python,
-no un runtime de ARTestCLI ni un intérprete.
+The new staging has 51 inventoried files: the previous 43 resources, the private
+adapter, three `artest_sdk` files, SDK wheel 0.2.0, protobuf 6.33.4, pywin32 311,
+and the existing offline inventory. The three wheels come from an explicit
+maintenance path and are checked against pinned hashes; nothing is downloaded.
+Historical kits keep their strict inventories. CLI, Engine, interpreter, prepared
+environments and project outputs are excluded. The SDK wheel contains modules
+needed to install the Python SDK/host, not an ARTestCLI runtime or interpreter.
 
-El perfil offline privado admite líneas `nombre==versión --hash=sha256:...`,
-comentarios y líneas vacías. Rechaza URLs, directivas pip y sintaxis no soportada;
-no intenta resolverlas por red. Revalida también el lock empaquetado. Todos los
-comandos pip install de esta ruta fuerzan `--no-index --no-cache-dir`; las
-dependencias deben existir en el wheelhouse verificado. Los comandos históricos
-de `package.py` no cambian. No instala software del fabricante ni paquetes globales.
+The private offline profile supports `name==version --hash=sha256:...` lines,
+comments and blank lines. It rejects URLs, pip directives and unsupported syntax;
+it does not attempt network resolution. It also revalidates the packaged lock.
+Every pip install command on this path forces `--no-index --no-cache-dir`;
+dependencies must exist in the verified wheelhouse. Historical `package.py`
+commands are unchanged. Vendor software and global packages are not installed.
 
-## Reproducir y revisar
+## Reproduce and review
 
-Con la combinación Qt/v143/CMake documentada en DEV-01.1, configure un destino
-nuevo mediante `ARTESTDEV_STAGING_ROOT` y una carpeta local con los cuatro inputs
-offline mediante `ARTESTDEV_WHEELHOUSE`. La validación usó
+Using the Qt/v143/CMake combination documented in DEV-01.1, configure a new
+location with `ARTESTDEV_STAGING_ROOT` and a local folder containing the four
+offline inputs through `ARTESTDEV_WHEELHOUSE`. Validation used
 `artifacts/sdk-packages/x64/Release/ARTestDevelopmentKit-0.4.0-evaluation-windows-x64/python/wheels`
-como origen explícito de esos archivos, sin copiar ni modificar el kit completo.
-El destino es `source/ARTestDev/build/development staging dev013/<config>`.
-Los dos stagings anteriores (`development staging` y
-`development staging gitignore fix`) se conservan sin reparación de hashes.
+as their explicit source, without copying or modifying the entire kit. The
+destination is `source/ARTestDev/build/development staging dev013/<config>`.
+Both previous stagings (`development staging` and `development staging gitignore fix`)
+are preserved without repairing their hashes.
 
-Compile Debug/Release y ejecute CTest con `ARTESTDEV_TEST_PYTHON` apuntando a
-CPython externo 3.13 x64 con GIL. `ARTestDevPreparationTests` exige estos inputs;
-no los convierte en skips de aceptación. Sus fixtures y logs de operación se
-conservan en la carpeta temporal indicada por el log. Los tests que modifican y
-sellan inventarios usan exclusivamente copias nuevas identificadas como fixtures;
-no reparan instalaciones previas. La matriz nativa sigue ejecutándose con la
-selección de Python vacía.
+Build Debug/Release and run CTest with `ARTESTDEV_TEST_PYTHON` pointing to external
+CPython 3.13 x64 with GIL. `ARTestDevPreparationTests` requires those inputs; it
+does not turn their absence into acceptance skips. Fixtures and operation logs
+are retained in the temporary folder reported by the log. Tests that change and
+seal inventories use only new copies identified as fixtures; they do not repair
+previous installations. The native matrix continues with an empty Python selection.
 
-Resultados finales (2026-09-21, CPython externo **3.13.15** Windows x64 con GIL):
+Final results (2026-09-21, external CPython **3.13.15** Windows x64 with GIL):
 
-| Verificación | Resultado |
+| Check | Result |
 | --- | --- |
-| Build ARTestDev Debug/Release, C++20/Qt 6.8.3/v143, `/W4` | Aprobado en ambas configuraciones |
-| CTest completo | **6/6** por configuración; Debug 617.49 s / Release 482.61 s |
-| Servicio de preparación | **13 casos aprobados** por configuración, incluidos setup/cleanup; 0 fallos y 0 skips |
-| Generate/Edit, inventario y guardas | 29 casos aprobados por configuración; 0 skips |
-| Nativo sin selección de Python | 5 casos aprobados por configuración; 0 skips |
-| UI y preferencias | 4 casos aprobados por configuración; 0 skips |
-| `scripts/build.ps1` Debug/Release x64 | 242 pruebas aprobadas y 31 deshabilitadas por configuración; ABI, thin-host y XML/HTML correctos |
-| Python `test_project` | 68 casos: 66 aprobados y 2 skips por creación de symlinks no disponible en Windows |
-| Python `test_package` / `test_sdk` | 5 / 10 pruebas aprobadas |
-| Launchers reales en rutas definitivas, `-I -B -S ... --help` | Salida 0 en ambas configuraciones, sin cargar extensiones ni ejecutar Test plans |
-| Smoke GUI desde `C:/Windows/Temp` | Salida 0 Debug/Release |
-| Whitespace tracked y lista explícita de archivos afectados | Sin hallazgos |
+| ARTestDev Debug/Release build, C++20/Qt 6.8.3/v143, `/W4` | Passed in both configurations |
+| Complete CTest | **6/6** per configuration; Debug 617.49 s / Release 482.61 s |
+| Preparation service | **13 cases passed** per configuration including setup/cleanup; 0 failures and 0 skips |
+| Generate/Edit, inventory and guards | 29 cases passed per configuration; 0 skips |
+| Native with no Python selection | 5 cases passed per configuration; 0 skips |
+| UI and preferences | 4 cases passed per configuration; 0 skips |
+| `scripts/build.ps1` Debug/Release x64 | 242 tests passed and 31 disabled per configuration; ABI, thin-host and XML/HTML correct |
+| Python `test_project` | 68 cases: 66 passed and 2 skipped because symlink creation was unavailable on Windows |
+| Python `test_package` / `test_sdk` | 5 / 10 tests passed |
+| Real launchers at final paths, `-I -B -S ... --help` | Exit 0 in both configurations, without loading extensions or executing Test plans |
+| GUI smoke from `C:/Windows/Temp` | Exit 0 Debug/Release |
+| Tracked whitespace and explicit affected-file list | No findings |
 
-La suite del servicio cubre preparación real offline sin CLI/Engine en staging,
-reutilización con recibo/launcher intactos y sin reinstalar, fuente del mismo
-tamaño, lock, SDK, herramientas, selección de intérprete y herramientas venv,
-Test plan sin invalidación, corrupción, dependencia ausente, cambio durante
-preparación, dos servicios concurrentes, timeout/cancelación con descendiente
-escritor, terminación no confirmada y límite de salida. También prueba rutas con
-espacios, otro CWD, SDK en D: con proyectos en C:, y una copia de SDK con ACL de
-sólo lectura. El segundo intérprete es una copia completa de la instalación
-externa en un fixture separado, no otra versión ni un runtime del SDK/proyecto.
-Se conservan todos los fixtures de preparación; no se ejecutaron Test plans
-desde el servicio ni la suite opcional de integración del runtime Python.
+The service suite covers real offline preparation with no CLI/Engine in staging,
+reuse with unchanged receipt/launcher and no reinstall, same-size source changes,
+lock, SDK, tools, interpreter selection and venv tools, Test plan changes without
+invalidation, corruption, missing dependencies, changes during preparation, two
+concurrent services, timeout/cancellation with a writing descendant, unconfirmed
+termination, and output limits. It also tests spaces, another CWD, SDK on D: with
+projects on C:, and an SDK copy with a read-only ACL. The second interpreter is
+a complete copy of the external installation in a separate fixture, not another
+version or an SDK/project runtime. All preparation fixtures are retained. The
+service did not execute Test plans, and the optional Python runtime integration
+suite was not run.
 
-Evidencia y procedencia bajo `source/ARTestDev/build/dev013-evidence/`
-(outputs ignorados por Git):
+Evidence and provenance under `source/ARTestDev/build/dev013-evidence/`
+(outputs ignored by Git):
 
 - `build-{Debug,Release}-retention.txt`, `ctest-{Debug,Release}-retention.txt`,
   `preparation-<config>.txt`, `authoring-<config>.txt`, `native-only-<config>.txt`
-  y `ui-<config>.txt`.
+  and `ui-<config>.txt`.
 - `engine-{Debug,Release}.txt`, `python-{project,package,sdk}.txt`,
-  `launchers-final.txt`, `smoke-retention.txt` y `whitespace*.txt`.
+  `launchers-final.txt`, `smoke-retention.txt` and `whitespace*.txt`.
 - `source-provenance.json`, `inputs-provenance.json`, `staging-provenance.json`
-  y `binary-provenance.json`: fuentes, CPython/wheels, inventarios y binarios.
-  Los cuatro árboles históricos verifican sus inventarios originales (42/43
-  archivos por configuración); los nuevos contienen 51 archivos por configuración.
-- `before-retention/` conserva la matriz previa aprobada. Los logs de preparación
-  indican las rutas temporales con cada resultado y sus outputs definitivos.
-  `assembly-<config>-<id>/` conserva los fixtures de rechazo del ensamblador.
+  and `binary-provenance.json`: sources, CPython/wheels, inventories and binaries.
+  The four historical trees verify their original inventories (42/43 files per
+  configuration); the new ones contain 51 files per configuration.
+- `before-retention/` preserves the previous passing matrix. Preparation logs
+  identify temporary paths with each result and its final outputs.
+  `assembly-<config>-<id>/` retains assembler rejection fixtures.
 
-Incidencias conservadas: `build-Debug-1.txt` registra el bloqueo de FileTracker
-por `E_ACCESSDENIED` del sandbox; los builds posteriores fuera de esa restricción
-pasaron. La primera preparación llegó al punto de publicación pero agotó su
-espera porque `CREATE_NO_WINDOW` agregaba un host de consola al Job. Se conservan
-`ctest-preparation-Debug-1.txt`, `preparation-Debug-attempt1.txt` y los primeros
-logs `protocol-Debug*.txt`; se detuvo esa suite tras registrar el fallo. El
-lanzamiento `DETACHED_PROCESS` y su prueba de handshake corrigieron la causa.
-La matriz se repitió tras conservar los candidatos fallidos sin traslado.
-Persisten sólo los avisos conocidos de VulkanHeaders/traducciones Qt ausentes;
-no hubo advertencias nuevas del compilador. No se reconstruyeron ni modificaron
-los kits históricos y no se hizo commit/push.
+Retained incidents: `build-Debug-1.txt` records the sandbox's FileTracker
+`E_ACCESSDENIED`; subsequent builds outside that restriction passed. Initial
+preparation reached publication but exhausted its wait because `CREATE_NO_WINDOW`
+added a console host to the Job. `ctest-preparation-Debug-1.txt`,
+`preparation-Debug-attempt1.txt` and the first `protocol-Debug*.txt` logs are
+preserved; that suite was stopped after recording failure. `DETACHED_PROCESS`
+launch and its handshake test corrected the cause. The matrix was repeated after
+preserving failed candidates without moving them. Only the known missing
+VulkanHeaders/Qt translations warnings remain; there were no new compiler warnings.
+Historical kits were neither rebuilt nor modified. No commit/push was made.
 
-## Prompt para el Architect
+## Architect prompt
 
-Revise exclusivamente DEV-01.3 en `D:\GitHub\main\ARTestCLI`, preservando el
-working tree previo y DEV-01.1/01.2/01.2-A ACCEPTED. Lea AGENTS, scope, roadmap y
-esta guía. Revise PreparationService, TreeProcess, el adaptador privado prepare.py,
-la factorización privada de load_project, staging/inventarios y pruebas. Contraste
-evidencia Debug/Release, preparación offline real, reutilización sin reinstalar,
-identidad, fallos/concurrencia, contención de descendientes y punto de publicación,
-SDK de sólo lectura y conservación de configuración/stagings. No habilite UI,
-registro, ejecución, DEV-01.4 ni Studio. Devuelva **DEV-01.3 ACCEPTED** o
-**DEV-01.3 REQUIRES FIXES**, con hallazgos verificables y archivo/línea.
-No haga commit/push.
+Review only DEV-01.3 in `D:\GitHub\main\ARTestCLI`, preserving the existing working
+tree and ACCEPTED DEV-01.1/01.2/01.2-A. Read AGENTS, scope, roadmap and this guide.
+Review PreparationService, TreeProcess, the private prepare.py adapter, private
+load_project factoring, staging/inventories and tests. Compare Debug/Release
+evidence, real offline preparation, reuse without reinstalling, identity,
+failures/concurrency, descendant containment and the publication commitment point,
+read-only SDK, and configuration/staging preservation. Do not enable UI,
+registration, execution, DEV-01.4 or Studio. Return **DEV-01.3 ACCEPTED** or
+**DEV-01.3 REQUIRES FIXES**, with verifiable findings and file/line references.
+Do not commit/push.

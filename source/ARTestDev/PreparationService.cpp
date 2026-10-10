@@ -24,14 +24,14 @@ PreparationService::PreparationService(QObject *parent) : QObject(parent) {
             result.association = value.value("association").toString();
             if (result.identity.size() == 64 && !result.receipt.isEmpty()) {
                 result.status = value.value("reused").toBool() ? PreparationResult::Status::Reused : PreparationResult::Status::Prepared;
-                result.diagnostic = value.value("reused").toBool() ? QStringLiteral("Preparación verificada y reutilizada.") : QStringLiteral("Preparación completada en su ubicación definitiva.");
+                result.diagnostic = value.value("reused").toBool() ? QStringLiteral("Preparation verified and reused.") : QStringLiteral("Preparation completed in its final location.");
             }
         } else if (process.status == ProcessResult::Status::Cancelled) result.status = PreparationResult::Status::Cancelled;
         else if (process.status == ProcessResult::Status::Timeout) result.status = PreparationResult::Status::Timeout;
         else if (process.status == ProcessResult::Status::TerminationUnconfirmed) result.status = PreparationResult::Status::TerminationUnconfirmed;
         if (!value.value("diagnostic").toString().isEmpty()) result.diagnostic += '\n' + value.value("diagnostic").toString();
         if (result.status != PreparationResult::Status::Prepared && result.status != PreparationResult::Status::Reused)
-            result.diagnostic += QStringLiteral("\nPreparación fallida/interrumpida. Conserve la selección anterior y la evidencia; inspeccione cualquier preparation.lock o work pendiente antes de reintentar. No se registró ni ejecutó un Test plan.");
+            result.diagnostic += QStringLiteral("\nPreparation failed/interrupted. Preserve the previous selection and evidence; inspect any pending preparation.lock or work before retrying. No Test plan was registered or executed.");
         emit completed(result);
     });
 }
@@ -47,11 +47,11 @@ bool PreparationService::start(const QString &projectRoot, const QString &select
         PreparationResult result;
         if (cancelled_) {
             result.status = PreparationResult::Status::Cancelled;
-            result.diagnostic = QStringLiteral("Cancelado antes de iniciar la preparación.");
+            result.diagnostic = QStringLiteral("Cancelled before starting preparation.");
         } else if (sdk.valid && QDir::isAbsolutePath(projectRoot) &&
                    process_.start(selectedPython, {"-I", "-B", sdk.root + "/python/tools/prepare.py",
                         "--project", projectRoot, "--python", selectedPython, "--output-root", outputRoot}, projectRoot, timeoutMs, 256 * 1024, true)) return;
-        else result.diagnostic = sdk.diagnostics.join('\n') + QStringLiteral("\nSeleccione un proyecto externo al SDK y CPython 3.13 x64 con GIL instalado; compruebe el tiempo límite.");
+        else result.diagnostic = sdk.diagnostics.join('\n') + QStringLiteral("\nSelect a project outside the SDK and an installed CPython 3.13 x64 with GIL; check the timeout.");
         emit completed(result);
     }, Qt::SingleShotConnection);
     inspection_.setFuture(QtConcurrent::run([executable] { return inspectStagingExecutable(executable); }));

@@ -220,10 +220,10 @@ private slots:
         QVERIFY(clear()); QCOMPARE(status->text(), statusBefore); QVERIFY(execute->isEnabled()); QVERIFY(!validate->isEnabled());
         execute->click(); QVERIFY(!execute->isEnabled());
         if (cancel) {
-            QTRY_VERIFY_WITH_TIMEOUT(log->toPlainText().contains("Ejecutando"), 10000); QVERIFY(clear()); QVERIFY(!validate->isEnabled()); stop->click(); QVERIFY(dialog.isVisible());
+            QTRY_VERIFY_WITH_TIMEOUT(log->toPlainText().contains("Explicitly executing"), 10000); QVERIFY(clear()); QVERIFY(!validate->isEnabled()); stop->click(); QVERIFY(dialog.isVisible());
         }
         QTRY_VERIFY_WITH_TIMEOUT(validate->isEnabled(), 20000); QVERIFY(!execute->isEnabled()); QVERIFY(!log->toPlainText().isEmpty());
-        if (cancel) QVERIFY(status->text().contains("NO confirmados")); else QVERIFY(status->text().contains("passed"));
+        if (cancel) QVERIFY(status->text().contains("NOT confirmed")); else QVERIFY(status->text().contains("passed"));
         const auto resultStatus = status->text(); QVERIFY(clear()); QCOMPARE(status->text(), resultStatus); dialog.close();
     }
     void supervision() {
@@ -235,7 +235,7 @@ private slots:
         R::save(root + "/plan.json", {{"format", "ARTest.Script"}, {"version", 1}, {"instruments", QJsonArray{}}, {"commands", QJsonArray{QJsonObject{{"stepId", 1}, {"name", "Time.WaitMs"}, {"instrument", "NoInstrument"}, {"params", QJsonObject{{"milliseconds", action == "unconfirmed" ? 5000 : 30000}}}}}}});
         auto r = attempt(p, target, registry, root + "/plan.json", false, action, 1000);
         if (action == "unconfirmed") { QVERIFY(r.value("unconfirmedObserved").toBool()); QCOMPARE(r.value("processStatus").toInt(), int(ProcessResult::Status::TerminationUnconfirmed)); return; }
-        QVERIFY(r.value("executed").toBool()); QCOMPARE(r.value("processStatus").toInt(), int(action == "execute" ? ProcessResult::Status::Timeout : ProcessResult::Status::Cancelled)); QVERIFY(r.value("diagnostic").toString().contains("NO confirmados"));
+        QVERIFY(r.value("executed").toBool()); QCOMPARE(r.value("processStatus").toInt(), int(action == "execute" ? ProcessResult::Status::Timeout : ProcessResult::Status::Cancelled)); QVERIFY(r.value("diagnostic").toString().contains("NOT confirmed"));
     }
 };
 int main(int argc, char **argv) {
@@ -248,8 +248,8 @@ int main(int argc, char **argv) {
         bool unconfirmedObserved = false;
         QObject::connect(&service, &TestPlanService::progress, &app, [&](const QString &s) {
             std::cout << s.toUtf8().constData() << std::endl;
-            if (input.value("action") == "cancel-running" && s.startsWith("Ejecutando")) QTimer::singleShot(250, &service, &TestPlanService::cancel);
-            if (s.startsWith("TERMINACION NO CONFIRMADA")) {
+            if (input.value("action") == "cancel-running" && s.startsWith("Explicitly executing")) QTimer::singleShot(250, &service, &TestPlanService::cancel);
+            if (s.startsWith("TERMINATION UNCONFIRMED")) {
                 unconfirmedObserved = true; if (!service.busy() || service.ready() || service.start(r)) qFatal("unconfirmed operation released");
                 bool blocked = false; try { R::Lock lock(r.registryRoot + "/.artest-installations.lock"); } catch (const std::exception &) { blocked = true; } if (!blocked) qFatal("unconfirmed writer lock released");
             }

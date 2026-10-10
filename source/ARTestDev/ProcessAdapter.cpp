@@ -12,10 +12,10 @@ ProcessAdapter::ProcessAdapter(QObject *parent, KillHandler killHandler, int cle
     connect(&cleanup_, &QTimer::timeout, this, [this] {
         if (state_ != State::Stopping) return;
         if (process_ && process_->state() == QProcess::NotRunning)
-            finish(stoppingFor_, QStringLiteral("La salida del proceso se confirmó tras solicitar el cierre."));
+            finish(stoppingFor_, QStringLiteral("Process exit confirmed after requesting shutdown."));
         else
             finish(ProcessResult::Status::TerminationUnconfirmed,
-                   QStringLiteral("La terminación no se confirmó. No inicie otra comprobación hasta que el proceso salga."));
+                   QStringLiteral("Termination was not confirmed. Do not start another check until the process exits."));
     });
 }
 
@@ -62,11 +62,11 @@ bool ProcessAdapter::start(const QString &program, const QStringList &arguments,
                     state_ = State::Idle;
                     emit settled();
                 } else if (state_ == State::Stopping) {
-                    finish(stoppingFor_, QStringLiteral("Proceso terminado tras solicitar el cierre."));
+                    finish(stoppingFor_, QStringLiteral("Process exited after shutdown was requested."));
                 } else if (state_ == State::Running) {
                     finish(code == 0 && exit == QProcess::NormalExit ? ProcessResult::Status::Success
                                                                       : ProcessResult::Status::Failed,
-                           QStringLiteral("Código de salida %1.").arg(code));
+                           QStringLiteral("Exit code %1.").arg(code));
                 }
             });
     process_->start(program, arguments, QIODevice::ReadOnly);
@@ -89,7 +89,7 @@ void ProcessAdapter::stop(ProcessResult::Status reason) {
     state_ = State::Stopping;
     timeout_.stop();
     if (process_->state() == QProcess::NotRunning) {
-        finish(reason, QStringLiteral("La salida del proceso ya estaba confirmada."));
+        finish(reason, QStringLiteral("Process exit was already confirmed."));
         return;
     }
     process_->closeReadChannel(QProcess::StandardOutput);

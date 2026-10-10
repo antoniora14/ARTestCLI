@@ -34,41 +34,41 @@ struct Pins {
     ~Pins() { for (auto handle : handles) CloseHandle(handle); }
     void file(const QString &path) {
         const auto key = absolute(path).toCaseFolded(); if (paths.contains(key)) return;
-        ordinary(path); require(handles.size() < 32768, "Demasiados inputs; no se ejecuta");
+        ordinary(path); require(handles.size() < 32768, "Too many inputs; not executed");
         for (QString p = absolute(path);;) {
             const auto attrs = GetFileAttributesW(reinterpret_cast<LPCWSTR>(extendedPath(p).utf16()));
-            require(attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_REPARSE_POINT), "Input ausente/reparse; conserve e inspeccione: " + p);
+            require(attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_REPARSE_POINT), "Input missing/reparse point; preserve and inspect: " + p);
             const auto parent = QFileInfo(p).absolutePath(); if (parent == p) break; p = parent;
         }
         const auto h = CreateFileW(reinterpret_cast<LPCWSTR>(extendedPath(path).utf16()), GENERIC_READ,
             FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         const auto error = GetLastError();
-        require(h != INVALID_HANDLE_VALUE, "Input ocupado o inaccesible (Windows " + QString::number(error) + "); cierre el escritor y valide otra vez: " + path);
+        require(h != INVALID_HANDLE_VALUE, "Input busy or inaccessible (Windows " + QString::number(error) + "); close the writer and validate again: " + path);
         handles.push_back(h); paths.insert(key);
     }
     QJsonObject tree(const QString &root) {
         const auto before = inventory(root);
         for (auto it = before.begin(); it != before.end(); ++it) file(root + '/' + it.key());
-        require(inventory(root) == before, "Inputs cambiaron durante captura; valide otra vez"); return before;
+        require(inventory(root) == before, "Inputs changed during capture; validate again"); return before;
     }
 };
 struct Operation {
     std::shared_ptr<std::atomic_int> decision;
     Notice notice;
     TestPlanService::ProcessFactory factory;
-    void checkpoint() { require(decision->load() != -1, "Cancelado. No se inicia otra ejecucion."); }
+    void checkpoint() { require(decision->load() != -1, "Cancelled. Another execution is not started."); }
     ProcessResult cli(const QString &program, const QStringList &args, int bound, bool *attempted = nullptr) {
         checkpoint(); auto owned = factory ? factory() : std::make_unique<TreeProcess>(); auto &process = *owned;
         QEventLoop loop; ProcessResult result;
         QObject::connect(&process, &TreeProcess::completed, &loop, [&](const ProcessResult &p) {
             result = p;
             if (p.status == ProcessResult::Status::TerminationUnconfirmed)
-                notice("TERMINACION NO CONFIRMADA. Operacion y destino bloqueados hasta observar salida. No se confirma limpieza ni efectos externos.");
+                notice("TERMINATION UNCONFIRMED. Operation and destination remain locked until exit is observed. Cleanup and external effects are not confirmed.");
             if (!process.busy()) loop.quit();
         });
         QObject::connect(&process, &TreeProcess::settled, &loop, &QEventLoop::quit);
         QTimer timer; QObject::connect(&timer, &QTimer::timeout, &loop, [&] { if (decision->load() == -1) process.cancel(); }); timer.start(50);
-        require(process.start(program, args, QFileInfo(program).absolutePath(), bound, 1024 * 1024), "No se pudo iniciar CLI; compruebe instalacion y permisos");
+        require(process.start(program, args, QFileInfo(program).absolutePath(), bound, 1024 * 1024), "Could not start CLI; check installation and permissions");
         if (attempted) *attempted = true;
         loop.exec(); return result;
     }
@@ -78,12 +78,12 @@ struct Operation {
             PreparationService service(r.stagedExecutable); PreparationResult result; bool received = false;
             QObject::connect(&service, &PreparationService::completed, &loop, [&](const PreparationResult &p) {
                 result = p; received = true;
-                if (p.status == PreparationResult::Status::TerminationUnconfirmed) notice(p.diagnostic + "\nPreparacion aun activa; espere.");
+                if (p.status == PreparationResult::Status::TerminationUnconfirmed) notice(p.diagnostic + "\nPreparation is still active; wait.");
                 if (!service.busy()) loop.quit();
             });
             QObject::connect(&service, &PreparationService::settled, &loop, [&] { if (received) loop.quit(); });
             QObject::connect(&timer, &QTimer::timeout, &loop, [&] { if (decision->load() == -1) service.cancel(); }); timer.start(50);
-            require(service.start(r.project.root, r.python), "No se puede preparar Python; seleccione un interprete compatible"); loop.exec();
+            require(service.start(r.project.root, r.python), "Cannot prepare Python; select a compatible interpreter"); loop.exec();
             require(received && (result.status == PreparationResult::Status::Prepared || result.status == PreparationResult::Status::Reused), result.diagnostic + '\n' + QString::fromUtf8(result.output));
             checkpoint(); receipt = result.receipt; revision = result.identity; return result.package;
         }
@@ -97,8 +97,8 @@ struct Operation {
         QObject::connect(&service, &NativeService::settled, &loop, &QEventLoop::quit);
         QObject::connect(&timer, &QTimer::timeout, &loop, [&] { if (decision->load() == -1) service.cancel(); }); timer.start(50);
         // check-project verifies IDE provenance without loading native components.
-        require(service.start(r.project.projectFile, r.configuration), "Seleccione configuracion Debug/Release"); loop.exec();
-        require(result.status == ProcessResult::Status::Success && report.value("status") == "compiled", "Build requerido: compile en Visual Studio la configuracion seleccionada y vuelva a validar.\n" + report.value("diagnostic").toString() + result.detail);
+        require(service.start(r.project.projectFile, r.configuration), "Select Debug/Release configuration"); loop.exec();
+        require(result.status == ProcessResult::Status::Success && report.value("status") == "compiled", "Build required: build the selected configuration in Visual Studio and validate again.\n" + report.value("diagnostic").toString() + result.detail);
         checkpoint(); const auto package = r.project.root + "/.artest/native/" + r.configuration + "/current/package";
         revision = hash(QJsonDocument(inventory(package)).toJson(QJsonDocument::Compact)); return package;
     }
@@ -120,18 +120,18 @@ TestPlanResult run(TestPlanRequest r, Operation &op, const std::function<void(co
     TestPlanResult result;
     try {
         op.checkpoint(); checkProfile(r.target);
-        require(r.project.valid && QDir::isAbsolutePath(r.project.root) && !r.project.extensionId.isEmpty(), "Abra un proyecto valido");
-        require(r.executionTimeoutMs > 0 && r.executionTimeoutMs <= 1800000, "Limite de ejecucion invalido");
+        require(r.project.valid && QDir::isAbsolutePath(r.project.root) && !r.project.extensionId.isEmpty(), "Open a valid project");
+        require(r.executionTimeoutMs > 0 && r.executionTimeoutMs <= 1800000, "Invalid execution limit");
         const auto config = absolute(r.target.value("configuration").toString()), catalog = absolute(r.target.value("catalog").toString());
         Lock selection(r.registryRoot + "/.artest-installations.lock");
         Lock target(QFileInfo(config).absolutePath() + "/." + QFileInfo(config).fileName() + ".artest-register.lock");
-        require(!QFileInfo::exists(config + "/.artest-register-transaction.json") && !QFileInfo::exists(config + "/.artest-register-transaction.json.recovery"), "Registro pendiente de recuperacion; vuelva a Integrate antes de ejecutar");
+        require(!QFileInfo::exists(config + "/.artest-register-transaction.json") && !QFileInfo::exists(config + "/.artest-register-transaction.json.recovery"), "Registration recovery pending; return to Integrate before executing");
         const auto state = load(config + "/registrations.json");
-        require(state.value("schema") == "artest.schema.sdk-registration-state.v1" && state.value("schemaVersion") == 1, "Estado de registro incompatible; inspeccione destino");
+        require(state.value("schema") == "artest.schema.sdk-registration-state.v1" && state.value("schemaVersion") == 1, "Incompatible registration state; inspect destination");
         const auto registered = state.value("registrations").toObject().value(r.project.extensionId).toObject();
-        require(r.sources || !registered.isEmpty(), "No hay revision integrada de este proyecto. Use Integrate o seleccione Fuentes locales explicitamente.");
+        require(r.sources || !registered.isEmpty(), "This project has no integrated revision. Use Integrate or explicitly select Local sources.");
         const auto work = r.project.root + "/.artest/test-runs/" + QUuid::createUuid().toString(QUuid::Id128);
-        ordinary(work); require(!QFileInfo::exists(work), "Carpeta de evidencia ocupada"); result.evidence = work;
+        ordinary(work); require(!QFileInfo::exists(work), "Evidence folder occupied"); result.evidence = work;
         const auto plan = work + "/test-plan.json", mappingPath = work + "/python-environments.json";
         write(plan, read(r.plan));
         auto mapping = load(config + "/python-environments.json");
@@ -143,30 +143,30 @@ TestPlanResult run(TestPlanRequest r, Operation &op, const std::function<void(co
             const auto sdk = inspectStagingExecutable(r.stagedExecutable); require(sdk.valid, sdk.diagnostics.join('\n'));
             QString receipt; const auto package = op.localPackage(r, receipt, result.revision);
             const auto localFiles = pins.tree(package);
-            if (r.project.language == "cpp") require(result.revision == hash(QJsonDocument(localFiles).toJson(QJsonDocument::Compact)), "Salida C++ cambio despues de comprobar Build; valide otra vez");
-            require(load(package + "/artest-extension.json").value("extensionId") == r.project.extensionId, "Las fuentes tienen otra identidad; abra el proyecto correcto");
-            executionCatalog = work + "/catalog"; require(QDir().mkpath(executionCatalog), "No se puede crear catalogo local");
+            if (r.project.language == "cpp") require(result.revision == hash(QJsonDocument(localFiles).toJson(QJsonDocument::Compact)), "C++ output changed after Build check; validate again");
+            require(load(package + "/artest-extension.json").value("extensionId") == r.project.extensionId, "Sources have a different identity; open the correct project");
+            executionCatalog = work + "/catalog"; require(QDir().mkpath(executionCatalog), "Cannot create local catalog");
             QSet<QString> ids;
             for (const auto &dir : QDir(catalog).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
                 const auto manifest = catalog + '/' + dir + "/artest-extension.json";
                 const auto id = QFileInfo::exists(manifest) ? load(manifest).value("extensionId").toString() : QString();
-                require(id.isEmpty() || !ids.contains(id), "Catalogo instalado con IDs duplicados"); ids.insert(id);
+                require(id.isEmpty() || !ids.contains(id), "Installed catalog has duplicate IDs"); ids.insert(id);
                 if (id != r.project.extensionId) copy(catalog + '/' + dir, executionCatalog + '/' + dir);
             }
             copy(package, executionCatalog + "/project-local-" + hash(r.project.extensionId.toUtf8()).left(16));
             if (receipt.isEmpty()) mapping.remove(r.project.extensionId); else mapping[r.project.extensionId] = receipt;
         } else {
             const auto name = registered.value("packageName").toString();
-            require(!name.isEmpty() && name != "." && name != ".." && QFileInfo(name).fileName() == name && !name.contains('\\'), "Nombre de paquete registrado invalido");
-            require(inventory(catalog + '/' + name) == registered.value("inventory").toObject(), "Revision registrada alterada; inspeccione o integre de nuevo");
-            require(load(catalog + '/' + name + "/artest-extension.json").value("extensionId") == r.project.extensionId, "Identidad registrada incorrecta");
-            result.revision = registered.value("revisionId").toString(); require(!result.revision.isEmpty(), "Revision registrada ausente");
+            require(!name.isEmpty() && name != "." && name != ".." && QFileInfo(name).fileName() == name && !name.contains('\\'), "Invalid registered package name");
+            require(inventory(catalog + '/' + name) == registered.value("inventory").toObject(), "Registered revision changed; inspect or integrate again");
+            require(load(catalog + '/' + name + "/artest-extension.json").value("extensionId") == r.project.extensionId, "Incorrect registered identity");
+            result.revision = registered.value("revisionId").toString(); require(!result.revision.isEmpty(), "Registered revision missing");
         }
         save(mappingPath, mapping); pins.file(plan); pins.file(mappingPath);
         const auto executionInventory = pins.tree(executionCatalog);
         QMap<QString, QJsonObject> environments;
         for (auto it = mapping.begin(); it != mapping.end(); ++it) {
-            require(it.value().isString() && QDir::isAbsolutePath(it.value().toString()), "Asociacion Python invalida");
+            require(it.value().isString() && QDir::isAbsolutePath(it.value().toString()), "Invalid Python association");
             const auto root = QFileInfo(it.value().toString()).absolutePath();
             if (!environments.contains(root)) environments[root] = pins.tree(root);
             const auto receipt = load(it.value().toString());
@@ -177,35 +177,35 @@ TestPlanResult run(TestPlanRequest r, Operation &op, const std::function<void(co
         for (const auto &name : QDir(QFileInfo(cli).absolutePath()).entryList({"*.exe", "*.dll"}, QDir::Files)) pins.file(QFileInfo(cli).absolutePath() + '/' + name);
         const auto planHash = digest(plan);
         save(work + "/inputs.json", {{"mode", r.sources ? "sources" : "registered"}, {"target", r.target}, {"revision", result.revision}, {"selectedPlan", r.plan}, {"planSha256", planHash}, {"catalog", executionCatalog}, {"inventory", executionInventory}, {"mapping", mapping}, {"cliSha256", digest(cli)}, {"engineSha256", digest(r.target.value("engine").toString())}});
-        op.notice("Destino: " + cli + "\nModo: " + (r.sources ? "Fuentes locales" : "Revision integrada") + "\nRevision: " + result.revision + "\nTest plan SHA-256: " + planHash + "\nValidando offline…");
+        op.notice("Destination: " + cli + "\nMode: " + (r.sources ? "Local sources" : "Integrated revision") + "\nRevision: " + result.revision + "\nTest plan SHA-256: " + planHash + "\nValidating offline…");
         const auto discovered = op.cli(cli, {"extensions", "validate", executionCatalog}, 120000);
         write(work + "/catalog.txt", discovered.output);
-        require(discovered.status == ProcessResult::Status::Success, "Catalogo/CLI no compatible; no se ejecuta.\n" + discovered.detail + '\n' + QString::fromUtf8(discovered.output));
+        require(discovered.status == ProcessResult::Status::Success, "Incompatible catalog/CLI; not executed.\n" + discovered.detail + '\n' + QString::fromUtf8(discovered.output));
         const auto catalogReport = object(discovered.output);
-        require(catalogReport.value("schema") == "artest.schema.extension-catalog.v2" && catalogReport.value("valid").toBool() && catalogReport.value("abi").toObject() == QJsonObject{{"major", 0}, {"minor", 2}}, "CLI/Engine incompatibles; seleccione una instalacion compatible mediante Integrate");
+        require(catalogReport.value("schema") == "artest.schema.extension-catalog.v2" && catalogReport.value("valid").toBool() && catalogReport.value("abi").toObject() == QJsonObject{{"major", 0}, {"minor", 2}}, "Incompatible CLI/Engine; select a compatible installation through Integrate");
         result.process = op.cli(cli, {"compile", plan, "--extensions", executionCatalog, "--python-environments", mappingPath}, 120000);
         write(work + "/compile.txt", result.process.output);
-        require(result.process.status == ProcessResult::Status::Success, "Validacion offline rechazada; no se ejecuto. Corrija el Test plan/diagnostico CLI y valide de nuevo.\n" + result.process.detail + '\n' + QString::fromUtf8(result.process.output));
+        require(result.process.status == ProcessResult::Status::Success, "Offline validation rejected; not executed. Correct the Test plan/CLI diagnostic and validate again.\n" + result.process.detail + '\n' + QString::fromUtf8(result.process.output));
         op.checkpoint(); result.validated = true; ready(result);
         QEventLoop waiting; QTimer poll; QElapsedTimer elapsed; elapsed.start();
         QObject::connect(&poll, &QTimer::timeout, &waiting, [&] { if (op.decision->load() != 0 || elapsed.elapsed() >= 600000) waiting.quit(); }); poll.start(50); waiting.exec();
-        op.checkpoint(); require(op.decision->load() == 1, "Validacion expirada tras 10 minutos; vuelva a validar. No se ejecuto.");
-        require(inventory(catalog) == installed && inventory(executionCatalog) == executionInventory && digest(plan) == planHash, "Inputs cambiaron tras validacion; no se ejecuta. Valide otra vez.");
-        for (auto it = environments.begin(); it != environments.end(); ++it) require(inventory(it.key()) == it.value(), "Entorno Python cambio; valide otra vez");
-        op.checkpoint(); op.notice("Ejecutando explicitamente la revision validada…");
+        op.checkpoint(); require(op.decision->load() == 1, "Validation expired after 10 minutes; validate again. Not executed.");
+        require(inventory(catalog) == installed && inventory(executionCatalog) == executionInventory && digest(plan) == planHash, "Inputs changed after validation; not executed. Validate again.");
+        for (auto it = environments.begin(); it != environments.end(); ++it) require(inventory(it.key()) == it.value(), "Python environment changed; validate again");
+        op.checkpoint(); op.notice("Explicitly executing the validated revision…");
         result.process = op.cli(cli, {"extension-run", plan, executionCatalog, "--python-environments", mappingPath}, r.executionTimeoutMs, &result.executed);
         write(work + "/execution.txt", result.process.output); result.report = finalReport(result.process.output);
         const QStringList statuses{"Success", "Failed", "StartFailed", "Cancelled", "Timeout", "OutputLimit", "TerminationUnconfirmed"};
         result.diagnostic = "Supervisor: " + statuses.at(int(result.process.status)) + "\nCLI exit: " + QString::number(result.process.exitCode) + '\n' + result.process.detail;
         if (result.process.status != ProcessResult::Status::Success && result.process.status != ProcessResult::Status::Failed) {
-            result.diagnostic += "\nInterrupcion del supervisor (cancelacion, timeout o limite de salida). Efectos y limpieza NO confirmados. No se reintenta; inspeccione antes de otra ejecucion.";
+            result.diagnostic += "\nSupervisor interruption (cancellation, timeout or output limit). Effects and cleanup NOT confirmed. No retry; inspect before another execution.";
         }
-        if (result.report.isEmpty()) result.diagnostic += "\nSin resultado final del Engine; no se atribuye PASS ni limpieza confirmada.\n" + QString::fromUtf8(result.process.output);
+        if (result.report.isEmpty()) result.diagnostic += "\nNo final Engine result; neither PASS nor confirmed cleanup is inferred.\n" + QString::fromUtf8(result.process.output);
         else result.diagnostic += '\n' + QString::fromUtf8(QJsonDocument(result.report).toJson(QJsonDocument::Indented));
     } catch (const std::exception &e) { result.diagnostic = QString::fromUtf8(e.what()); }
     if (!result.evidence.isEmpty()) {
         try { save(result.evidence + "/result.json", {{"validated", result.validated}, {"executed", result.executed}, {"revision", result.revision}, {"processStatus", int(result.process.status)}, {"exitCode", result.process.exitCode}, {"report", result.report}, {"diagnostic", result.diagnostic}}); }
-        catch (const std::exception &e) { result.diagnostic += "\nNo se pudo guardar evidencia: " + QString::fromUtf8(e.what()); }
+        catch (const std::exception &e) { result.diagnostic += "\nCould not save evidence: " + QString::fromUtf8(e.what()); }
     }
     return result;
 }

@@ -1,77 +1,74 @@
-# ARTestDev DEV-01.1 — apertura e inspección
+# ARTestDev DEV-01.1 — opening and inspection
 
-Estado: **DEV-01.1 ACCEPTED**, confirmado por el propietario. Este documento
-describe esa entrega aceptada; el nuevo flujo está en [Generate/Edit DEV-01.2](artestdev-dev01-2.md).
+Status: **DEV-01.1 ACCEPTED**, confirmed by the owner. This document describes
+that accepted delivery; the newer flow is documented in
+[Generate/Edit DEV-01.2](artestdev-dev01-2.md).
 
-Esta entrega incorpora sólo la aplicación base. Seleccione una carpeta de proyecto
-existente y el directorio de un kit de desarrollo extraído. La ventana muestra
-lenguaje, variante, extensión, SDK y herramienta local, además de correcciones
-para archivos y prerrequisitos faltantes. Para Python, ejecuta exclusivamente
-`python/tools/project.py check` con el intérprete configurado en el proyecto;
-para C++ no inicia Python. La lectura del kit comprueba el inventario SHA-256
-completo fuera del hilo de la interfaz. No se prepara, construye, registra ni
-ejecuta ningún Test plan.
+This delivery introduces only the application foundation. Select an existing
+project folder and an extracted development kit directory. The window shows the
+language, variant, extension, SDK and local tool, along with corrections for
+missing files and prerequisites. For Python, it only runs
+`python/tools/project.py check` with the interpreter configured in the project;
+for C++, it does not start Python. Kit inspection verifies the complete SHA-256
+inventory outside the UI thread. No Test plan is prepared, built, registered or
+executed.
 
-DEV-01.1 valida completamente sólo el manifiesto del kit histórico 0.4.0 que
-declara CLI, Engine y Python runtime. Un directorio sin ese manifiesto o con
-otro esquema se informa como formato no soportado y validación parcial; no se
-trata como un kit histórico íntegro ni se presupone que el futuro SDK de autoría
-incluya esos runtimes. Su nuevo manifiesto corresponde a DEV-01.7.
+DEV-01.1 fully validates only the historical 0.4.0 kit manifest declaring CLI,
+Engine and the Python runtime. A directory without that manifest, or with another
+schema, is reported as an unsupported format with partial validation. It is not
+treated as an intact historical kit, and the future authoring SDK is not assumed
+to contain those runtimes. Its new manifest belongs to DEV-01.7.
 
-## Herramientas y combinación fijada
+## Pinned tool combination
 
-La combinación verificada es Qt **6.8.3** `msvc2022_64`, el toolset **MSVC v143
-14.44.35207** de Visual Studio **2026 Insiders**, CMake **4.3.1-msvc1** y Windows
-SDK **10.0.26100.0**. CMake identificó el compilador como **MSVC 19.44.35229**.
-`CMakeLists.txt` exige Qt 6.8.3 exactamente y rechaza v145. La
-[matriz de Qt 6.8](https://doc.qt.io/qt-6.8/supported-platforms.html) enumera
-MSVC 2022 x64; el IDE Insiders puede usar el toolset v143 instalado en paralelo.
-Se compiló y abrió la aplicación en Debug y Release con esta combinación. No se
-afirma compatibilidad de los binarios Qt con v145.
+The verified combination is Qt **6.8.3** `msvc2022_64`, **MSVC v143 14.44.35207**
+from Visual Studio **2026 Insiders**, CMake **4.3.1-msvc1**, and Windows SDK
+**10.0.26100.0**. CMake identified the compiler as **MSVC 19.44.35229**.
+`CMakeLists.txt` requires exactly Qt 6.8.3 and rejects v145. The
+[Qt 6.8 matrix](https://doc.qt.io/qt-6.8/supported-platforms.html) lists MSVC 2022
+x64; the Insiders IDE can use a side-by-side v143 installation. The application
+was built and opened in Debug and Release with this combination. Compatibility
+of the Qt binaries with v145 is not claimed.
 
-El paquete público oficial `qtbase` 6.8.3 se extrajo sin cuenta Qt en
-`source/ARTestDev/Qt/6.8.3/msvc2022_64`. Contiene Core, Widgets, Concurrent,
-Test, herramientas y plugins necesarios para esta aplicación. Su SHA-1 coincide
-con el publicado junto al archivo en el
-[repositorio oficial](https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/).
-Esta es una instalación portable de desarrollo dentro de `source/ARTestDev/Qt/`,
-ignorada por Git; no es una instalación global ni una modificación del kit
-aceptado. La aplicación y las
-extensiones pueden emplear toolsets distintos porque se comunican por archivos
-y procesos, sin compartir objetos C++.
+The official public `qtbase` 6.8.3 package was extracted without a Qt account into
+`source/ARTestDev/Qt/6.8.3/msvc2022_64`. It contains Core, Widgets, Concurrent,
+Test, tools and plugins required by this application. Its SHA-1 matches the one
+published alongside the archive in the
+[official repository](https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_683/qt6_683/qt.qt6.683.win64_msvc2022_64/).
+This is a portable development installation under `source/ARTestDev/Qt/`, ignored
+by Git, not a global installation or a modification of the accepted kit. The
+application and extensions can use different toolsets because they communicate
+through files and processes without sharing C++ objects.
 
-## Compilar y abrir
+## Build and launch
 
-Para trabajar en Visual Studio Insiders, abra
-`source/ARTestDev/build/ARTestDev.slnx`. La solución generada
-marca `ARTestDev` como proyecto de inicio. Seleccione `Debug | x64`, compile
-con **Ctrl+Mayús+B** y arranque el depurador con **F5**. Los archivos editables
-están en `source/ARTestDev`: `Main.cpp` contiene la ventana, `Inspection.cpp`
-lee proyectos y kits, `ProcessAdapter.cpp` gestiona el proceso asíncrono y
-`tests/Tests.cpp` contiene las pruebas. `CMakeLists.txt` define la solución;
-los `.vcxproj` dentro de `build/` son generados y pueden regenerarse.
+For Visual Studio Insiders, open `source/ARTestDev/build/ARTestDev.slnx`. The
+generated solution sets `ARTestDev` as the startup project. Select `Debug | x64`,
+build with **Ctrl+Shift+B**, and start the debugger with **F5**. Editable files are
+under `source/ARTestDev`: `Main.cpp` contains the window, `Inspection.cpp` reads
+projects and kits, `ProcessAdapter.cpp` manages the asynchronous process, and
+`tests/Tests.cpp` contains tests. `CMakeLists.txt` defines the solution; `.vcxproj`
+files under `build/` are generated and can be regenerated.
 
-El resumen distingue configuración portable, kit, herramientas locales y
-ARTestCLI como instalación separada. Para Python, `check` muestra pendiente,
-correcto, fallido o prerrequisito faltante/incompatible a partir de su JSON;
-una salida correcta no significa que se haya preparado el entorno. El botón
-**Volver a comprobar** relee las selecciones después de una corrección manual.
-No descarga ni instala componentes. La supervisión impide solapar otra
-comprobación mientras la terminación anterior no esté confirmada.
-La apertura C++ comprueba la ruta local de MSBuild y del SDK nativo, pero no
-certifica todavía que el compilador, toolset y Windows SDK puedan construir el
-proyecto. Tampoco valida una instalación ARTestCLI separada: no es requisito
-para abrir y esa selección corresponde a fases posteriores.
+The summary distinguishes portable configuration, kit, local tools, and ARTestCLI
+as a separate installation. For Python, `check` reports pending, successful,
+failed, or missing/incompatible prerequisite from its JSON. Success does not mean
+the environment has been prepared. **Check again** rereads selections after a
+manual correction. It does not download or install components. Supervision
+prevents overlapping checks while termination of the previous process remains
+unconfirmed. Opening C++ checks the local MSBuild and native SDK paths but does
+not yet certify that the compiler, toolset and Windows SDK can build the project.
+It does not validate a separate ARTestCLI installation: that is not required for
+opening, and its selection belongs to later stages.
 
-La compilación de `ARTestDev` copia automáticamente las DLL y plugins de Qt
-necesarios junto al ejecutable mediante `windeployqt`, para que F5 y la
-ejecución directa funcionen sin ajustar `PATH`. `source/ARTestDev/build/`
-contiene la solución, los proyectos de Visual Studio y los ejecutables;
-`source/ARTestDev/Qt/` contiene la distribución portable de Qt. Ambas carpetas
-son locales y están ignoradas por Git. Los intentos fallidos, temporales y logs
-anteriores bajo `artifacts/dev01.1/` se eliminaron a petición del usuario.
+Building `ARTestDev` automatically copies required Qt DLLs and plugins beside the
+executable with `windeployqt`, allowing F5 and direct execution without modifying
+`PATH`. `source/ARTestDev/build/` contains the solution, Visual Studio projects
+and executables; `source/ARTestDev/Qt/` contains the portable Qt distribution.
+Both directories are local and ignored by Git. Earlier failed attempts, temporary
+files and logs under `artifacts/dev01.1/` were deleted at the user's request.
 
-Desde la raíz del repositorio:
+From the repository root:
 
 ```powershell
 $cmake = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
@@ -87,49 +84,48 @@ $env:QT_PLUGIN_PATH = "$qt\plugins"
 & source/ARTestDev/build/Debug/ARTestDev.exe
 ```
 
-`ctest --test-dir source/ARTestDev/build -C Debug
---output-on-failure` y el equivalente `-C Release` ejecutan las pruebas. Los
-ejecutables están en `source/ARTestDev/build/Debug/ARTestDev.exe` y
-`source/ARTestDev/build/Release/ARTestDev.exe`. `ARTestDev.exe --smoke-ui`
-muestra la ventana y sale tras 500 ms. En el entorno Codex, la detección inicial
-del compilador y MSBuild requirieron ejecutarse fuera del sandbox por un error
-de acceso del `FileTracker`.
+`ctest --test-dir source/ARTestDev/build -C Debug --output-on-failure` and its
+`-C Release` equivalent run the tests. Executables are located at
+`source/ARTestDev/build/Debug/ARTestDev.exe` and
+`source/ARTestDev/build/Release/ARTestDev.exe`. `ARTestDev.exe --smoke-ui` displays
+the window and exits after 500 ms. In the Codex environment, initial compiler
+detection and MSBuild required execution outside the sandbox because of a
+`FileTracker` access error.
 
-## Archivos para un futuro commit
+## Files for a future commit
 
-El código, `CMakeLists.txt`, `.gitignore`, las pruebas y esta guía son los
-archivos de fuente que se revisan y versionan. `build/`, `Qt/` y `downloads/`
-son locales e ignorados por `source/ARTestDev/.gitignore`; no deben subirse en
-un commit. Tras clonar el repositorio, otro desarrollador debe proporcionar
-Qt 6.8.3 `msvc2022_64` y ejecutar la configuración CMake indicada arriba.
+Code, `CMakeLists.txt`, `.gitignore`, tests and this guide are source files to
+review and version. `build/`, `Qt/` and `downloads/` are local and ignored by
+`source/ARTestDev/.gitignore`; they must not be committed. After cloning, another
+developer must provide Qt 6.8.3 `msvc2022_64` and run the CMake configuration above.
 
-## Dependencias de ejecución
+## Runtime dependencies
 
-Para esta depuración local, `windeployqt` copia las DLL y plugins detectados
-para cada configuración. Una entrega futura debe revisar las dependencias
-reales y sus notices. Se necesita el redistribuible Microsoft Visual C++
-correspondiente; Debug requiere las bibliotecas de desarrollo de MSVC y no es
-una configuración para redistribución. Incluya los textos de licencia de Qt
-y los avisos de los componentes de terceros realmente enviados. Consulte la
-[guía de despliegue Windows](https://doc.qt.io/qt-6.8/windows-deployment.html)
-y las [licencias Qt](https://doc.qt.io/qt-6.8/licensing.html). DEV-01.1 no
-modifica el ZIP aceptado ni produce un paquete distribuible.
+For local debugging, `windeployqt` copies DLLs and plugins detected for each
+configuration. A future delivery must review actual dependencies and notices.
+The matching Microsoft Visual C++ redistributable is required. Debug requires
+MSVC development libraries and is not a redistribution configuration. Include Qt
+license texts and notices for the third-party components actually shipped. See
+the [Windows deployment guide](https://doc.qt.io/qt-6.8/windows-deployment.html)
+and [Qt licensing](https://doc.qt.io/qt-6.8/licensing.html). DEV-01.1 does not modify
+the accepted ZIP or produce a distributable package.
 
-## Validación realizada
+## Validation performed
 
-La corrección DEV-01.1 compiló en Debug/Release y CTest informó 1/1 suites
-aprobadas en cada configuración. Los casos enfocados cubren rutas normalizadas
-y escapes, otro CWD, separación portable/local, estado JSON de Python,
-resultados obsoletos, independencia C++ de Python, timeout, salida acotada y
-terminación no confirmada provocada mediante una terminación inyectada que no
-cierra el hijo. El smoke UI desde otro CWD terminó con salida 0 en ambas.
-No se repitió la regresión completa del Engine ni se reconstruyó el SDK.
-Antes de esta corrección, los builds Debug y Release de `scripts/build.ps1` pasaron con 242 pruebas
-aprobadas y 31 deshabilitadas por configuración; la consistencia XML/HTML se
-comprobó antes de borrar los resultados. El primer intento dentro del sandbox
-falló por `MSB4018`/`FileTracker` y se repitió con éxito fuera de esa
-restricción. El usuario pidió eliminar los logs y resultados generados de
-la primera entrega de DEV-01.1, por lo que estos datos históricos se registran
-como resumen. La nueva prueba de terminación no confirmada ejerce la rama real
-del adaptador con inyección controlada; no afirma haber provocado un proceso
-del sistema imposible de terminar.
+The DEV-01.1 correction built in Debug/Release; CTest reported 1/1 suites passed
+in each configuration. Focused cases cover normalized paths and escapes, another
+CWD, portable/local separation, Python JSON status, stale results, C++ independence
+from Python, timeout, bounded output, and unconfirmed termination injected by a
+termination operation that does not stop the child. UI smoke from another CWD
+exited with 0 in both configurations. The full Engine regression was not repeated,
+and the SDK was not rebuilt.
+
+Before that correction, Debug and Release `scripts/build.ps1` builds passed with
+242 tests passed and 31 disabled per configuration; XML/HTML consistency was
+checked before deleting results. The first sandbox attempt failed with
+`MSB4018`/`FileTracker` and succeeded when repeated outside that restriction. The
+user requested deletion of generated logs/results from the first DEV-01.1
+delivery, so these historical results are retained as a summary. The new
+unconfirmed-termination test exercises the adapter's actual branch with controlled
+injection; it does not claim to create an operating-system process that cannot be
+terminated.

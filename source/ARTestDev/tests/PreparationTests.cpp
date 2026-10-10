@@ -81,7 +81,7 @@ private slots:
         auto edited = original;
         edited.replace("\"Example\"", "\"New author\""); edited.replace("\"0.1.0\"", "\"2.3.4\"");
         edited.replace("\"Simulated Source\"", "\"PicoScope2204A\""); edited.replace("\"Measure Value\"", "\"Read_Wave_Form\"");
-        edited.replace("description=\"\"", "description=\"Captura \\\"canal\\\"\\n\\\\ ñ 😀\"");
+        edited.replace("description=\"\"", "description=\"Capture \\\"channel\\\"\\n\\\\ ñ 😀\"");
         const QByteArray extra = "    extension.command(IDENTITIES.component(\"trigger\"), MeasureValue, MeasurementParameters, name=\"Read Wave Form\", requires=(CONTRACT,))\n";
         edited.replace("    return extension", extra + "    return extension"); put(sourcePath, edited);
         QVERIFY(!inspectPresentation(path).current);
@@ -98,7 +98,7 @@ private slots:
             QVERIFY(found);
         }
         const auto observed = inspectPresentation(path); QVERIFY2(observed.current, qPrintable(observed.diagnostics.join('\n')));
-        QVERIFY(localNameWarnings(QFileInfo(path).absolutePath(), path, observed.components).join('\n').contains("equivalentes"));
+        QVERIFY(localNameWarnings(QFileInfo(path).absolutePath(), path, observed.components).join('\n').contains("equivalent"));
         QCOMPARE(run(path).status, PreparationResult::Status::Reused);
         const QString cli = qEnvironmentVariable("ARTESTDEV_TEST_CLI"); QVERIFY2(QFileInfo::exists(cli), "Explicit separate CLI required");
         ProcessAdapter doctor; ProcessResult doctorResult; done = false;
@@ -124,7 +124,7 @@ private slots:
         copyTree(path + "/src", copied + "/src"); copyTree(path + "/plan", copied + "/plan"); put(copied + "/src/extension.py", edited);
         const auto copyResult = run(copied); QVERIFY2(copyResult.status == PreparationResult::Status::Prepared, qPrintable(copyResult.diagnostic));
         QCOMPARE(manifest(copyResult).value("components"), after.value("components"));
-        QVERIFY(localNameWarnings(QFileInfo(copied).absolutePath(), copied, after.value("components").toArray(), creation.extensionId).join('\n').contains("ERROR ID local duplicado"));
+        QVERIFY(localNameWarnings(QFileInfo(copied).absolutePath(), copied, after.value("components").toArray(), creation.extensionId).join('\n').contains("ERROR duplicate local ID"));
         QCOMPARE(bytes(path + "/plan/measurement.json"), plan);
     }
     void initTestCase() {

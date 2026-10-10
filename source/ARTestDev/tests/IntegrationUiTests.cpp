@@ -33,7 +33,7 @@ private slots:
         IntegrationDialog dialog(project, {}); dialog.show(); auto *combo = dialog.findChild<QComboBox *>("installationSelection"); QVERIFY(combo);
         QTRY_VERIFY_WITH_TIMEOUT(combo->isEnabled(), 10000); QVERIFY(combo->count() >= 2); QCOMPARE(combo->itemData(0).toJsonObject().value("name").toString(), secondName); QCOMPARE(combo->currentIndex(), -1);
         QPushButton *manual = nullptr, *integrate = nullptr;
-        for (auto *button : dialog.findChildren<QPushButton *>()) { if (button->text().startsWith("Seleccionar ARTestCLI.exe")) manual = button; if (button->text() == "Integrate") integrate = button; }
+        for (auto *button : dialog.findChildren<QPushButton *>()) { if (button->text().startsWith("Select ARTestCLI.exe")) manual = button; if (button->text() == "Integrate") integrate = button; }
         QVERIFY(manual && integrate); QVERIFY(!integrate->isEnabled());
         QTimer pickerTimer, pickerTimeout; pickerTimer.setInterval(100); pickerTimeout.setSingleShot(true);
         connect(&pickerTimer, &QTimer::timeout, &dialog, [&] {
@@ -55,7 +55,7 @@ private slots:
         Project project; project.root = root_ + "/project"; project.valid = true; project.language = "cpp";
         IntegrationDialog dialog(project, {}); dialog.show(); auto *combo = dialog.findChild<QComboBox *>("installationSelection"); QVERIFY(combo);
         QTRY_VERIFY_WITH_TIMEOUT(combo->isEnabled(), 10000); QVERIFY(combo->count() >= 3); const auto count = combo->count();
-        QPushButton *manual = nullptr; for (auto *button : dialog.findChildren<QPushButton *>()) if (button->text().startsWith("Seleccionar ARTestCLI.exe")) manual = button; QVERIFY(manual);
+        QPushButton *manual = nullptr; for (auto *button : dialog.findChildren<QPushButton *>()) if (button->text().startsWith("Select ARTestCLI.exe")) manual = button; QVERIFY(manual);
         QTimer pickerTimer, pickerTimeout; pickerTimer.setInterval(100); pickerTimeout.setSingleShot(true);
         connect(&pickerTimer, &QTimer::timeout, &dialog, [&] {
             for (auto *widget : QApplication::topLevelWidgets()) if (auto *picker = qobject_cast<QFileDialog *>(widget); picker && picker->isVisible() && picker->parentWidget() == &dialog) { auto *fileName = picker->findChild<QLineEdit *>("fileNameEdit"); if (fileName) fileName->setText(root_ + "/first/ARTestCLI.exe"); QMetaObject::invokeMethod(picker, "accept", Qt::QueuedConnection); return; }
@@ -64,7 +64,7 @@ private slots:
             for (auto *widget : QApplication::topLevelWidgets()) if (auto *picker = qobject_cast<QFileDialog *>(widget); picker && picker->isVisible() && picker->parentWidget() == &dialog) QMetaObject::invokeMethod(picker, "reject", Qt::QueuedConnection);
         });
         pickerTimer.start(); pickerTimeout.start(5000); manual->click(); pickerTimer.stop(); pickerTimeout.stop(); QCOMPARE(combo->count(), count); QCOMPARE(combo->currentIndex(), -1);
-        QVERIFY(dialog.findChild<QPlainTextEdit *>()->toPlainText().contains("varios perfiles"));
+        QVERIFY(dialog.findChild<QPlainTextEdit *>()->toPlainText().contains("Multiple profiles"));
         for (int i = 0; i < combo->count(); ++i) if (combo->itemData(i).toJsonObject().value("name") == "same-cli-other-catalog") combo->setCurrentIndex(i);
         QCOMPARE(combo->currentData().toJsonObject().value("catalog").toString(), root_ + "/alias/catalog"); QCOMPARE(R::read(root_ + "/local/installations.json"), before);
         dialog.close();
@@ -99,8 +99,8 @@ private slots:
         QVERIFY(found); QVERIFY(log->toPlainText().isEmpty());
         QTimer::singleShot(0, log, [log] { log->appendPlainText("new progress"); });
         QTRY_COMPARE(log->toPlainText(), QString("new progress"));
-        log->appendPlainText("CONFIRMADO\nfinal diagnostic");
-        QCOMPARE(log->toPlainText(), QString("new progress\nCONFIRMADO\nfinal diagnostic"));
+        log->appendPlainText("CONFIRMED\nfinal diagnostic");
+        QCOMPARE(log->toPlainText(), QString("new progress\nCONFIRMED\nfinal diagnostic"));
         QCOMPARE(combo->currentIndex(), selection);
         for (const auto &state : states) { QCOMPARE(state.first->isEnabled(), state.second.first); QCOMPARE(state.first->text(), state.second.second); }
         QCOMPARE(R::read(root_ + "/local/installations.json"), profile); QCOMPARE(R::read(evidence), QByteArray("retained evidence"));

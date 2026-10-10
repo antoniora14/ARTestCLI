@@ -109,7 +109,7 @@ private slots:
         edited.replace("\"0.1.0\"", "\"2.3.4\"");
         edited.replace("\"Simulated Source\"", "\"PicoScope2204A\"");
         edited.replace("\"Measure Value\"", "\"Read_Wave_Form\"");
-        edited.replace(".description = \"\"", ".description = \"Captura \\\"canal\\\"\\n\\\\ UTF-8: ñ\"");
+        edited.replace(".description = \"\"", ".description = \"Capture \\\"channel\\\"\\n\\\\ UTF-8: ñ\"");
         const QByteArray extra = "    extension.AddCommand<ReadValueCommand>(ids.Command(\"trigger\", \"Read Wave Form\", {.schema = Schema::Object(), .requiredContracts = {SourceContract}}));\n";
         edited.replace("    return extension;", extra + "    return extension;");
         put(source, edited);
@@ -133,7 +133,7 @@ private slots:
         QVERIFY2(presentation.current, qPrintable(presentation.diagnostics.join('\n')));
         const auto publishedBytes = bytes(package); put(package, publishedBytes + "\n");
         QVERIFY(!inspectPresentation(c.destination).current); put(package, publishedBytes);
-        QVERIFY(localNameWarnings(QFileInfo(c.destination).absolutePath(), c.destination, presentation.components).join('\n').contains("equivalentes"));
+        QVERIFY(localNameWarnings(QFileInfo(c.destination).absolutePath(), c.destination, presentation.components).join('\n').contains("equivalent"));
         const auto owner = bytes(c.destination + "/.artest/native/" + configuration_ + "/current/ownership.json");
         result = build("unchanged"); QVERIFY2(result.status == ProcessResult::Status::Success, result.output.constData());
         QCOMPARE(bytes(c.destination + "/.artest/native/" + configuration_ + "/current/ownership.json"), owner);
@@ -154,7 +154,7 @@ private slots:
         const auto copyBuild = run(msbuild_, {copied + '/' + c.projectFile, "/t:Build", "/m:1", "/nr:false", "/v:minimal", "/p:Configuration=" + configuration_ + ";Platform=x64"}, root_, "managed-copy-clean.log");
         QVERIFY2(copyBuild.status == ProcessResult::Status::Success, copyBuild.output.constData());
         QCOMPARE(Native::readObject(copied + "/.artest/native/" + configuration_ + "/current/package/artest-extension.json").value("components"), updated.value("components"));
-        QVERIFY(localNameWarnings(QFileInfo(copied).absolutePath(), copied, updated.value("components").toArray(), c.extensionId).join('\n').contains("ERROR ID local duplicado"));
+        QVERIFY(localNameWarnings(QFileInfo(copied).absolutePath(), copied, updated.value("components").toArray(), c.extensionId).join('\n').contains("ERROR duplicate local ID"));
         QCOMPARE(bytes(c.destination + "/TestPlan.json"), plan);
     }
     void lateBoundArguments() {

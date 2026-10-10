@@ -156,7 +156,7 @@ never refresh hashes in response to corruption. Revalidate at Generate time.
 Visual Studio launches this staging with build/log output outside it. Preserve
 inspectKit and historical inventories. No CLI/Engine/validator/Python interpreter
 or prepared environment is included. This is not ZIP 0.5.0, a DEV-01.7 public
-manifest or an installer. See [the guide](../sdk/artestdev-dev01-2.md#dev-012-a--localización-automática-y-staging-privado).
+manifest or an installer. See [the guide](../sdk/artestdev-dev01-2.md#dev-012-a--automatic-resource-location-and-private-staging).
 DEV-01.2-A remains ACCEPTED; current sequencing is listed above.
 ## DEV-01.3 — Python preparation behind Integrate
 

@@ -63,7 +63,7 @@ private slots:
         QVERIFY(path && panel && status && summary && recheck);
         QCOMPARE(QDir::fromNativeSeparators(path->text()), project);
         QTRY_VERIFY_WITH_TIMEOUT(recheck->isEnabled(), 20000); QVERIFY(panel->isVisible());
-        QTRY_VERIFY_WITH_TIMEOUT(panel->toPlainText().contains("falta artest-sdk-project.json"), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(panel->toPlainText().contains("artest-sdk-project.json is missing"), 10000);
         const auto oldMessages = panel->toPlainText();
         const auto priorStatus = status->text(), priorSummary = summary->text();
         QList<QPair<QAction *, bool>> actionStates; for (auto *action : window.findChildren<QAction *>()) actionStates.append({action, action->isEnabled()});
@@ -85,7 +85,7 @@ private slots:
         window.updateView(); QVERIFY(panel->toPlainText().isEmpty());
         QFile invalid(project + "/artest-sdk-project.json"); QVERIFY(invalid.open(QIODevice::WriteOnly)); invalid.write("{broken"); invalid.close();
         chooseFolder(window, load, project); QTRY_VERIFY_WITH_TIMEOUT(recheck->isEnabled(), 20000);
-        QTRY_VERIFY_WITH_TIMEOUT(panel->toPlainText().contains("artest-sdk-project.json") && !panel->toPlainText().contains("falta artest-sdk-project.json"), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(panel->toPlainText().contains("artest-sdk-project.json") && !panel->toPlainText().contains("artest-sdk-project.json is missing"), 10000);
         QCOMPARE(status->text(), priorStatus); QCOMPARE(summary->text(), priorSummary);
         QVERIFY(evidence.open(QIODevice::ReadOnly)); QCOMPARE(evidence.readAll(), QByteArray("preserve log")); evidence.close();
         QVERIFY(clearThroughMenu(panel)); window.updateView();

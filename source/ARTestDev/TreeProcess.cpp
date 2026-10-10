@@ -106,7 +106,7 @@ bool TreeProcess::start(const QString &program, const QStringList &arguments, co
     if (!ok) {
         if (process.hProcess) TerminateProcess(process.hProcess, 1);
         result_.status = ProcessResult::Status::StartFailed;
-        result_.detail = QStringLiteral("No se pudo contener/iniciar la preparación (Windows %1).").arg(error);
+        result_.detail = QStringLiteral("Could not contain/start preparation (Windows %1).").arg(error);
         // A failed suspended launch cannot write project data.
         QTimer::singleShot(0, this, &TreeProcess::finish);
         return true;
@@ -187,7 +187,7 @@ void TreeProcess::tick() {
     if (!reported_ && ((stoppingNow_ && stopping_.elapsed() >= 2000) || (committing_ && commitTime_.elapsed() >= 5000))) {
         reported_ = true;
         result_.status = ProcessResult::Status::TerminationUnconfirmed;
-        result_.detail = QStringLiteral("Terminación o publicación no confirmada; operación bloqueada. Conserve bloqueos, selección y evidencia. Procesos activos: %1; publicación iniciada: %2.").arg(known ? int(accounting.ActiveProcesses) : -1).arg(committing_);
+        result_.detail = QStringLiteral("Termination or publication unconfirmed; operation blocked. Preserve locks, selection and evidence. Active processes: %1; publication started: %2.").arg(known ? int(accounting.ActiveProcesses) : -1).arg(committing_);
         emit completed(result_);
     }
 }

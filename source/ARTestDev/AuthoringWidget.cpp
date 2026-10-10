@@ -38,34 +38,34 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
     language_->addItem(QStringLiteral("Python"), QStringLiteral("python"));
     language_->addItem(QStringLiteral("C++"), QStringLiteral("cpp"));
     variant_ = new QComboBox; variant_->setObjectName(QStringLiteral("variant"));
-    variant_->addItem(QStringLiteral("Driver y Command"), QStringLiteral("driver-command"));
+    variant_->addItem(QStringLiteral("Driver and Command"), QStringLiteral("driver-command"));
     variant_->addItem(QStringLiteral("Driver"), QStringLiteral("driver-only"));
     variant_->addItem(QStringLiteral("Command"), QStringLiteral("command-only"));
     workspace_ = new QLineEdit(settings_.value(QStringLiteral("workspace"), defaultWorkspace()).toString());
     workspace_->setObjectName(QStringLiteral("workspace"));
     auto addFolder = [this, form](const QString &label, QLineEdit *field) {
-        auto *row = new QHBoxLayout; auto *button = new QPushButton(QStringLiteral("Elegir carpeta…"));
+        auto *row = new QHBoxLayout; auto *button = new QPushButton(QStringLiteral("Choose folder…"));
         row->addWidget(field); row->addWidget(button); form->addRow(label, row);
         connect(button, &QPushButton::clicked, this, [this, field] {
-            const QString path = QFileDialog::getExistingDirectory(this, QStringLiteral("Seleccionar carpeta"), field->text());
+            const QString path = QFileDialog::getExistingDirectory(this, QStringLiteral("Select folder"), field->text());
             if (!path.isEmpty()) field->setText(path);
         });
     };
-    form->addRow(QStringLiteral("Nombre"), name_); form->addRow(QStringLiteral("Lenguaje"), language_);
-    form->addRow(QStringLiteral("Componentes"), variant_);
+    form->addRow(QStringLiteral("Name"), name_); form->addRow(QStringLiteral("Language"), language_);
+    form->addRow(QStringLiteral("Components"), variant_);
     driverName_ = new QLineEdit(QStringLiteral("Simulated Source")); driverName_->setObjectName(QStringLiteral("driverName"));
     commandName_ = new QLineEdit(QStringLiteral("Measure Value")); commandName_->setObjectName(QStringLiteral("commandName"));
-    form->addRow(QStringLiteral("Nombre del driver"), driverName_);
-    form->addRow(QStringLiteral("Nombre del comando"), commandName_);
+    form->addRow(QStringLiteral("Driver name"), driverName_);
+    form->addRow(QStringLiteral("Command name"), commandName_);
     extensionId_ = new QLineEdit; extensionId_->setObjectName(QStringLiteral("extensionId"));
     driverId_ = new QLineEdit; driverId_->setObjectName(QStringLiteral("driverId"));
     commandId_ = new QLineEdit; commandId_->setObjectName(QStringLiteral("commandId"));
     for (auto *field : {extensionId_, driverId_, commandId_}) field->setReadOnly(true);
-    form->addRow(QStringLiteral("ID de extensión"), extensionId_);
-    form->addRow(QStringLiteral("ID de driver"), driverId_);
-    form->addRow(QStringLiteral("ID de comando"), commandId_);
-    auto *advanced = new QCheckBox(QStringLiteral("Opciones avanzadas: editar IDs")); advanced->setObjectName(QStringLiteral("advancedIds"));
-    auto *resetIds = new QPushButton(QStringLiteral("Restaurar IDs sugeridos")); resetIds->setObjectName(QStringLiteral("resetIds"));
+    form->addRow(QStringLiteral("Extension ID"), extensionId_);
+    form->addRow(QStringLiteral("Driver ID"), driverId_);
+    form->addRow(QStringLiteral("Command ID"), commandId_);
+    auto *advanced = new QCheckBox(QStringLiteral("Advanced options: edit IDs")); advanced->setObjectName(QStringLiteral("advancedIds"));
+    auto *resetIds = new QPushButton(QStringLiteral("Restore suggested IDs")); resetIds->setObjectName(QStringLiteral("resetIds"));
     form->addRow(advanced, resetIds);
     connect(advanced, &QCheckBox::toggled, this, [this](bool enabled) {
         for (auto *field : {extensionId_, driverId_, commandId_}) field->setReadOnly(!enabled);
@@ -74,25 +74,25 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
         for (auto *field : {extensionId_, driverId_, commandId_}) field->setModified(false);
         refresh();
     });
-    auto *semantics = new QLabel(QStringLiteral("Los nombres no cambian el comportamiento: la plantilla simula/lee valores; no enciende equipos. Los IDs se fijan al generar."));
+    auto *semantics = new QLabel(QStringLiteral("Names do not change behavior: the template simulates/reads values; it does not power on equipment. IDs are fixed at generation."));
     semantics->setWordWrap(true); form->addRow(semantics);
     addFolder(QStringLiteral("Workspace"), workspace_);
     python_ = new QComboBox; python_->setObjectName(QStringLiteral("python"));
     const QString savedPython = settings_.value(QStringLiteral("python")).toString();
     if (!savedPython.isEmpty()) python_->addItem(savedPython);
-    manualPython_ = new QPushButton(QStringLiteral("Seleccionar python.exe…"));
+    manualPython_ = new QPushButton(QStringLiteral("Select python.exe…"));
     auto *pythonRow = new QHBoxLayout; pythonRow->addWidget(python_, 1); pythonRow->addWidget(manualPython_);
-    form->addRow(QStringLiteral("Intérprete (sólo Python)"), pythonRow);
+    form->addRow(QStringLiteral("Interpreter (Python only)"), pythonRow);
     layout->addWidget(inputs_);
     validation_ = new QLabel; validation_->setWordWrap(true); layout->addWidget(validation_);
     generate_ = new QPushButton(QStringLiteral("Generate")); generate_->setObjectName(QStringLiteral("generate")); layout->addWidget(generate_);
     behavior_ = new QLabel; behavior_->setWordWrap(true); behavior_->setTextInteractionFlags(Qt::TextSelectableByMouse); layout->addWidget(behavior_);
     auto *editRow = new QHBoxLayout;
     editor_ = new QComboBox; editor_->setObjectName(QStringLiteral("editor")); editor_->setMinimumContentsLength(25); editor_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    manualEditor_ = new QPushButton(QStringLiteral("Seleccionar IDE .exe…"));
+    manualEditor_ = new QPushButton(QStringLiteral("Select IDE .exe…"));
     edit_ = new QPushButton(QStringLiteral("Edit")); edit_->setObjectName(QStringLiteral("edit"));
     editRow->addWidget(editor_, 1); editRow->addWidget(manualEditor_); editRow->addWidget(edit_); layout->addLayout(editRow);
-    recheck_ = new QPushButton(QStringLiteral("Volver a comprobar")); recheck_->setObjectName(QStringLiteral("recheck")); layout->addWidget(recheck_);
+    recheck_ = new QPushButton(QStringLiteral("Check again")); recheck_->setObjectName(QStringLiteral("recheck")); layout->addWidget(recheck_);
     diagnostics_ = new QPlainTextEdit; diagnostics_->setReadOnly(true); diagnostics_->setMaximumBlockCount(2000); enableDiagnosticClear(diagnostics_); layout->addWidget(diagnostics_, 1);
     connect(name_, &QLineEdit::textChanged, this, &AuthoringWidget::refresh);
     for (auto *field : {driverName_, commandName_}) connect(field, &QLineEdit::textChanged, this, &AuthoringWidget::refresh);
@@ -107,15 +107,15 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
     });
     connect(editor_, &QComboBox::currentIndexChanged, this, [this] { savePreferences(); refresh(); });
     connect(manualPython_, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("CPython 3.13 Windows x64 con GIL"), {}, QStringLiteral("Ejecutable (*.exe)"));
+        const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("CPython 3.13 Windows x64 with GIL"), {}, QStringLiteral("Executable (*.exe)"));
         if (!path.isEmpty()) { python_->addItem(path); python_->setCurrentIndex(python_->count() - 1); settings_.setValue(QStringLiteral("python"), path); probePython(); }
     });
     connect(manualEditor_, &QPushButton::clicked, this, [this] {
         const QString lang = project_.valid ? project_.language : language_->currentData().toString();
-        const QString path = QFileDialog::getOpenFileName(this, lang == QStringLiteral("cpp") ? QStringLiteral("Visual Studio: seleccione devenv.exe") : QStringLiteral("Seleccione su editor Python"), {}, QStringLiteral("Ejecutable (*.exe)"));
+        const QString path = QFileDialog::getOpenFileName(this, lang == QStringLiteral("cpp") ? QStringLiteral("Visual Studio: select devenv.exe") : QStringLiteral("Select your Python editor"), {}, QStringLiteral("Executable (*.exe)"));
         if (!path.isEmpty()) {
             if (lang == QStringLiteral("cpp") && QFileInfo(path).fileName().compare(QStringLiteral("devenv.exe"), Qt::CaseInsensitive) != 0) {
-                log(QStringLiteral("C++ requiere Visual Studio: seleccione devenv.exe. MSBuild es un compilador, no un IDE.")); return;
+                log(QStringLiteral("C++ requires Visual Studio: select devenv.exe. MSBuild is a build tool, not an IDE.")); return;
             }
             editor_->addItem(path, path); editor_->setCurrentIndex(editor_->count() - 1);
         }
@@ -125,7 +125,7 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
     connect(edit_, &QPushButton::clicked, this, [this] {
         if (busy()) return;
         if (editor_->currentData().toString().isEmpty()) {
-            log(QStringLiteral("Seleccione uno de los IDE detectados o elija manualmente su ejecutable."));
+            log(QStringLiteral("Select a detected IDE or choose its executable manually."));
             if (editor_->count() <= 1) manualEditor_->click();
             if (editor_->currentData().toString().isEmpty()) return;
         }
@@ -135,11 +135,11 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
     });
     connect(&editorWatcher_, &QFutureWatcher<QString>::finished, this, [this] {
         const QString error = editorWatcher_.result();
-        log(error.isEmpty() ? QStringLiteral("Solicitud de apertura enviada al IDE. Edite:\n%1\nEl IDE permanece abierto al salir de ARTestDev.").arg(behaviorFiles(project_).join('\n')) : error); refresh();
+        log(error.isEmpty() ? QStringLiteral("Open request sent to the IDE. Edit:\n%1\nThe IDE stays open when ARTestDev closes.").arg(behaviorFiles(project_).join('\n')) : error); refresh();
     });
     connect(&kitWatcher_, &QFutureWatcher<Kit>::finished, this, [this] {
         kit_ = kitWatcher_.result();
-        log(kit_.valid ? QStringLiteral("Inventario de recursos locales íntegro. Recursos de autoría: %1").arg(kit_.root) : kit_.diagnostics.join('\n'));
+        log(kit_.valid ? QStringLiteral("Local resource inventory verified. Authoring resources: %1").arg(kit_.root) : kit_.diagnostics.join('\n'));
         refresh();
     });
     connect(&projectWatcher_, &QFutureWatcher<Project>::finished, this, [this] {
@@ -170,7 +170,7 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
         if (creation_.request.language == QStringLiteral("python")) {
             processUse_ = ProcessUse::Create;
             if (!process_.start(python_->currentText(), pythonCreateArguments(creation_), 30000)) {
-                creation_.success = false; creation_.diagnostics << QStringLiteral("No se pudo iniciar project.py; vuelva a comprobar."); generating_ = false; showCreation();
+                creation_.success = false; creation_.diagnostics << QStringLiteral("Could not start project.py; check again."); generating_ = false; showCreation();
             }
         } else finalize();
         refresh();
@@ -180,12 +180,12 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
             if (activeProbeRevision_ != pythonSelectionRevision_ || activeProbePath_ != python_->currentText()) {
                 pythonReady_ = false;
                 createAfterProbe_ = false;
-                log(QStringLiteral("Comprobación Python obsoleta descartada; vuelva a comprobar la selección actual."));
+                log(QStringLiteral("Stale Python check discarded; check the current selection again."));
                 refresh(); return;
             }
             pythonReady_ = compatiblePython(result);
-            log(pythonReady_ ? QStringLiteral("CPython 3.13 Windows x64 con GIL, venv y ensurepip compatible.") :
-                QStringLiteral("Python ausente, incompatible o comprobación fallida. Generate Python requiere CPython 3.13 Windows x64 con GIL, venv y pip. Instálelo manualmente desde https://www.python.org/downloads/windows/ y vuelva a comprobar.\n%1\n%2").arg(result.detail, QString::fromUtf8(result.output)));
+            log(pythonReady_ ? QStringLiteral("Compatible CPython 3.13 Windows x64 with GIL, venv and ensurepip.") :
+                QStringLiteral("Python is missing, incompatible, or its check failed. Python generation requires CPython 3.13 Windows x64 with GIL, venv and pip. Install it manually from https://www.python.org/downloads/windows/ and check again.\n%1\n%2").arg(result.detail, QString::fromUtf8(result.output)));
             if (createAfterProbe_) {
                 createAfterProbe_ = false;
                 if (pythonReady_) startCreation();
@@ -193,13 +193,13 @@ AuthoringWidget::AuthoringWidget(QWidget *parent, QSettings::Format settingsForm
         } else if (result.status == ProcessResult::Status::Success && result.exitCode == 0) finalize();
         else {
             generating_ = false; creation_.success = false;
-            creation_.diagnostics << QStringLiteral("project.py create falló: %1\n%2\nTemporal conservado: %3").arg(result.detail, QString::fromUtf8(result.output), creation_.staging);
+            creation_.diagnostics << QStringLiteral("project.py create failed: %1\n%2\nTemporary files preserved: %3").arg(result.detail, QString::fromUtf8(result.output), creation_.staging);
             showCreation();
         }
         refresh();
     });
     connect(&process_, &ProcessAdapter::settled, this, &AuthoringWidget::refresh);
-    log(QStringLiteral("Generate y Edit no requieren ARTestCLI ni un compilador. El build C++ sin PowerShell llegará en DEV-01.4; esta entrega sólo genera y abre fuentes."));
+    log(QStringLiteral("Generate and Edit do not require ARTestCLI or a compiler. Build C++ projects in Visual Studio before integrating them into a separate ARTestCLI installation."));
     refresh();
 }
 QString AuthoringWidget::selectedPython() const { return python_->currentText(); }
@@ -234,8 +234,8 @@ void AuthoringWidget::refresh() {
     inputs_->setEnabled(!active); recheck_->setEnabled(!active); manualEditor_->setEnabled(!active); editor_->setEnabled(!active);
     python_->setEnabled(!active && language_->currentData() == QStringLiteral("python")); manualPython_->setEnabled(python_->isEnabled());
     QStringList errors = validateForm(request());
-    if (language_->currentData() == QStringLiteral("python") && !pythonReady_) errors << QStringLiteral("Intérprete Python pendiente o incompatible: pulse Volver a comprobar.");
-    validation_->setText(active ? QStringLiteral("Operación en curso; espere. Los datos se conservan.") : errors.isEmpty() ? QStringLiteral("Destino: %1/%2").arg(workspace_->text(), name_->text()) : errors.join('\n'));
+    if (language_->currentData() == QStringLiteral("python") && !pythonReady_) errors << QStringLiteral("Python interpreter pending or incompatible: click Check again.");
+    validation_->setText(active ? QStringLiteral("Operation in progress; please wait. Your data is preserved.") : errors.isEmpty() ? QStringLiteral("Destination: %1/%2").arg(workspace_->text(), name_->text()) : errors.join('\n'));
     generate_->setEnabled(!active && errors.isEmpty());
     edit_->setEnabled(!active && project_.valid);
     emit busyChanged(active);
@@ -248,13 +248,13 @@ void AuthoringWidget::populateEditors() {
     const QString lang = project_.valid ? project_.language : language_->currentData().toString();
     const QString saved = settings_.value(QStringLiteral("editor/") + lang).toString();
     const QSignalBlocker blocker(editor_);
-    editor_->clear(); editor_->addItem(QStringLiteral("Seleccione IDE/editor…"), QString());
+    editor_->clear(); editor_->addItem(QStringLiteral("Select IDE/editor…"), QString());
     QStringList candidates = lang == QStringLiteral("cpp") ? tools_.visualStudios : tools_.pythonEditors;
     if (!saved.isEmpty() && !candidates.contains(saved, Qt::CaseInsensitive)) candidates << saved;
     for (const QString &path : candidates) editor_->addItem(path, path);
     if (!saved.isEmpty()) editor_->setCurrentIndex(editor_->findData(saved));
     else if (candidates.size() == 1) editor_->setCurrentIndex(1);
-    if (candidates.isEmpty()) log(QStringLiteral("IDE/editor ausente: elija un ejecutable instalado o instale su IDE manualmente. Esto no bloquea Generate ni abrir proyectos."));
+    if (candidates.isEmpty()) log(QStringLiteral("IDE/editor missing: select an installed executable or install your IDE manually. You can still generate and open projects."));
 }
 void AuthoringWidget::recheck() {
     if (busy()) return;
@@ -276,18 +276,18 @@ void AuthoringWidget::invalidatePython() {
 void AuthoringWidget::probePython() {
     pythonReady_ = false;
     if (language_->currentData() != QStringLiteral("python")) return;
-    if (python_->currentText().isEmpty()) { log(QStringLiteral("Falta CPython 3.13 Windows x64 con GIL, venv y pip. Instale manualmente desde https://www.python.org/downloads/windows/ y vuelva a comprobar.")); return; }
+    if (python_->currentText().isEmpty()) { log(QStringLiteral("CPython 3.13 Windows x64 with GIL, venv and pip is missing. Install it manually from https://www.python.org/downloads/windows/ and check again.")); return; }
     if (!QRegularExpression(QStringLiteral("^python(?:3(?:\\.?13)?)?\\.exe$"), QRegularExpression::CaseInsensitiveOption)
              .match(QFileInfo(python_->currentText()).fileName()).hasMatch()) {
         createAfterProbe_ = false;
-        log(QStringLiteral("Seleccione directamente python.exe de CPython 3.13; un launcher, shell o IDE no es el intérprete."));
+        log(QStringLiteral("Select CPython 3.13 python.exe directly; a launcher, shell or IDE is not the interpreter."));
         refresh(); return;
     }
     const QString interpreter = QFileInfo(python_->currentText()).canonicalFilePath();
     const QString sdk = QFileInfo(sdkExecutable_).absolutePath();
     if (!sdk.isEmpty() && interpreter.startsWith(sdk + '/', Qt::CaseInsensitive)) {
         createAfterProbe_ = false;
-        log(QStringLiteral("Seleccione CPython instalado en el equipo fuera del SDK. No se utiliza el intérprete incluido en el kit histórico."));
+        log(QStringLiteral("Select a machine-installed CPython outside the SDK. The interpreter bundled in the historical kit is not used."));
         refresh(); return;
     }
     processUse_ = ProcessUse::Probe;
@@ -305,7 +305,7 @@ void AuthoringWidget::generate() {
 void AuthoringWidget::startCreation() {
     const CreateRequest r = request();
     generating_ = true;
-    log(QStringLiteral("Generando %1 / %2 en %3/%4…").arg(r.language, r.variant, r.workspace, r.name));
+    log(QStringLiteral("Generating %1 / %2 in %3/%4…").arg(r.language, r.variant, r.workspace, r.name));
     createWatcher_.setFuture(QtConcurrent::run([r] { return beginCreation(r); })); refresh();
 }
 void AuthoringWidget::finalize() {
@@ -320,8 +320,8 @@ void AuthoringWidget::finalize() {
 void AuthoringWidget::showCreation() {
     if (creation_.success) {
         project_ = inspectProject(creation_.destination);
-        behavior_->setText(QStringLiteral("Proyecto: %1\nEdite el comportamiento en:\n%2").arg(project_.root, behaviorFiles(project_).join('\n')));
-        log(QStringLiteral("Generate completado: %1. Test plan creado; no ejecutado.").arg(project_.root));
+        behavior_->setText(QStringLiteral("Project: %1\nEdit behavior in:\n%2").arg(project_.root, behaviorFiles(project_).join('\n')));
+        log(QStringLiteral("Generation complete: %1. Test plan created; not executed.").arg(project_.root));
         log(creation_.diagnostics.join('\n'));
         log(project_.presentation.join('\n'));
         populateEditors();
@@ -333,7 +333,7 @@ void AuthoringWidget::open(const Project &project) {
     project_ = project;
     log(project_.presentation.join('\n'));
     language_->setCurrentIndex(project.language == QStringLiteral("cpp") ? 1 : 0);
-    behavior_->setText(QStringLiteral("Proyecto: %1\nEdite el comportamiento en:\n%2").arg(project_.root, behaviorFiles(project_).join('\n')));
+    behavior_->setText(QStringLiteral("Project: %1\nEdit behavior in:\n%2").arg(project_.root, behaviorFiles(project_).join('\n')));
     populateEditors(); refresh();
 }
 void AuthoringWidget::newProject() {
