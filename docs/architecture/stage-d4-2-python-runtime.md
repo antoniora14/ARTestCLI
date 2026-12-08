@@ -115,12 +115,11 @@ Source: ARTestStudio/docs/planning/pre-integration-architecture-review.md.
 | INT-06 Studio graph execution/persistence semantics | Out of scope | Define and implement in D5 |
 | INT-07 long-lived host/resource stability | Fresh sequential Python sessions covered | D4.4 deployed-bundle soak and resource accounting |
 
-These dispositions do not close all pre-integration findings. D4.3 is the next
-language implementation, not the next implementation priority. The
-[current ARTestCLI roadmap](roadmap-pre-dotnet.md) places approved PY-DX-01 after
-closed C-02 and before mandatory C-03 and C-04, all preceding D4.3.
-D4.4 remains the compatibility/deployment/performance
-acceptance step before ARTestStudio work.
+The [master roadmap v0.2](roadmap-pre-dotnet.md) defers D4.3. INT-03 and INT-04
+also inform offline planning and traceability before the agent. INT-01 requires
+scoped CLI lifecycle verification and full resolution before persistent subscribed
+hosts or D5. Collect D4.4 C++/Python evidence independently of .NET and retain
+the later parity and Studio gates.
 
 ## Verification
 

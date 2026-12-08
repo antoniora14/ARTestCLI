@@ -118,21 +118,46 @@ void TreeProcess::permitCompilerTelemetryTail(const QString &path) {
     if (!busy() && QDir::isAbsolutePath(path) && QFileInfo(path).fileName().compare("vctip.exe", Qt::CaseInsensitive) == 0)
         compilerTelemetry_ = QDir::cleanPath(QDir::fromNativeSeparators(path));
 }
-bool TreeProcess::onlyCompilerTelemetryRemains() const {
+bool TreeProcess::onlyCompilerTelemetryRemains(quint32 active, QString &detail) const {
     if (compilerTelemetry_.isEmpty()) return false;
     DWORD exit = 1;
-    if (!GetExitCodeProcess(native_->process, &exit) || exit != 0) return false;
+    if (!GetExitCodeProcess(native_->process, &exit)) {
+        detail = QStringLiteral("Cannot read the compiler exit code.");
+        return false;
+    }
+    if (exit != 0) {
+        detail = QStringLiteral("MSBuild failed (exit %1). Check the original build diagnostics.").arg(exit);
+        return false;
+    }
     std::vector<ULONG_PTR> storage(260, 0);
     auto *list = reinterpret_cast<JOBOBJECT_BASIC_PROCESS_ID_LIST *>(storage.data());
     if (!QueryInformationJobObject(native_->job, JobObjectBasicProcessIdList, list, DWORD(storage.size() * sizeof(ULONG_PTR)), nullptr) ||
-        list->NumberOfAssignedProcesses != list->NumberOfProcessIdsInList || list->NumberOfProcessIdsInList == 0) return false;
+        list->NumberOfAssignedProcesses != active || list->NumberOfProcessIdsInList != active || !active) {
+        detail = QStringLiteral("Incomplete or changing compiler Job process list.");
+        return false;
+    }
     const auto *ids = reinterpret_cast<const ULONG_PTR *>(reinterpret_cast<const char *>(storage.data()) + offsetof(JOBOBJECT_BASIC_PROCESS_ID_LIST, ProcessIdList));
-    for (DWORD i = 0; i < list->NumberOfProcessIdsInList; ++i) {
-        HANDLE child = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(ids[i]));
+    for (DWORD i = 0; i < active; ++i) {
+        const DWORD pid = DWORD(ids[i]);
+        HANDLE child = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
         wchar_t path[32768]{}; DWORD size = 32768;
-        const bool known = child && QueryFullProcessImageNameW(child, 0, path, &size);
+        // A PID from a snapshot can be reused. Verify membership on the same handle as the image.
+        BOOL member = FALSE;
+        const bool queried = child && IsProcessInJob(child, native_->job, &member);
+        const bool identified = queried && member && QueryFullProcessImageNameW(child, 0, path, &size);
+        const DWORD error = identified || (queried && !member) ? ERROR_SUCCESS : GetLastError();
         if (child) CloseHandle(child);
-        if (!known || QDir::cleanPath(QDir::fromNativeSeparators(QString::fromWCharArray(path, int(size)))).compare(compilerTelemetry_, Qt::CaseInsensitive) != 0) return false;
+        if (!identified) {
+            detail = queried && !member
+                ? QStringLiteral("PID %1 no longer belongs to the compiler Job.").arg(pid)
+                : QStringLiteral("Cannot verify compiler Job PID %1 (Windows %2).").arg(pid).arg(error);
+            return false;
+        }
+        const QString image = QDir::cleanPath(QDir::fromNativeSeparators(QString::fromWCharArray(path, int(size))));
+        if (image.compare(compilerTelemetry_, Qt::CaseInsensitive) != 0) {
+            detail = QStringLiteral("Unexpected compiler Job PID %1 (%2).").arg(pid).arg(QFileInfo(image).fileName());
+            return false;
+        }
     }
     return true;
 }
@@ -155,9 +180,10 @@ void TreeProcess::tick() {
         result_.output.append(buffer, qMin<qsizetype>(remaining, count));
         if (count > remaining) stop(ProcessResult::Status::OutputLimit);
     }
+    // Sample the root first so a pre-exit job count cannot be mistaken for a surviving child.
+    const bool rootExited = WaitForSingleObject(native_->process, 0) == WAIT_OBJECT_0;
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
     const bool known = QueryInformationJobObject(native_->job, JobObjectBasicAccountingInformation, &accounting, sizeof(accounting), nullptr) != FALSE;
-    const bool rootExited = WaitForSingleObject(native_->process, 0) == WAIT_OBJECT_0;
     if (commitProtocol_ && !committing_ && !stoppingNow_ && !rootExited && known && accounting.ActiveProcesses == 1 &&
         (result_.output.endsWith("ARTESTDEV_COMMIT_READY\r\n") || result_.output.endsWith("ARTESTDEV_COMMIT_READY\n"))) {
         if (elapsed_.elapsed() >= timeoutMs_) stop(ProcessResult::Status::Timeout);
@@ -179,10 +205,18 @@ void TreeProcess::tick() {
         return;
     }
     if (!stoppingNow_ && (rootExited || elapsed_.elapsed() >= timeoutMs_)) {
-        if (rootExited && elapsed_.elapsed() < timeoutMs_ && onlyCompilerTelemetryRemains()) {
+        QString detail;
+        if (rootExited && known && elapsed_.elapsed() < timeoutMs_ && onlyCompilerTelemetryRemains(accounting.ActiveProcesses, detail)) {
             result_.detail = QStringLiteral("MSBuild exited successfully. Terminating the exact inventoried MSVC telemetry tail; completion still requires zero Job processes.");
             stop(ProcessResult::Status::Success);
-        } else stop(rootExited ? ProcessResult::Status::Failed : ProcessResult::Status::Timeout);
+        } else {
+            if (rootExited)
+                result_.detail = known
+                    ? QStringLiteral("Root exited with %1 active job process(es). Completion rejected.").arg(accounting.ActiveProcesses)
+                    : QStringLiteral("Root exited but the job process count is unavailable. Completion rejected.");
+            if (!detail.isEmpty()) result_.detail = detail + ' ' + result_.detail;
+            stop(rootExited ? ProcessResult::Status::Failed : ProcessResult::Status::Timeout);
+        }
     }
     if (!reported_ && ((stoppingNow_ && stopping_.elapsed() >= 2000) || (committing_ && commitTime_.elapsed() >= 5000))) {
         reported_ = true;

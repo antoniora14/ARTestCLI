@@ -1,12 +1,102 @@
-# ARTestCLI pre-.NET roadmap
+# ARTest master roadmap · v0.2
 
-Status: PY-DX-01 Stages 1-5 and 4A-4C are ACCEPTED and closed after automated
-and human review with owner-approved deferrals. See [closure](py-dx-01-closure.md).
-DEV-01 (ARTestDev) is the next scoped roadmap, formalized on 2026-09-21.
-C-03 and C-04 remain mandatory before .NET; DEV-01.6 is ACCEPTED and DEV-01.7 is next.
-This file is the canonical ARTestCLI sequencing record after C-02. Earlier
-cross-project planning in ARTestStudio is historical for this sequencing decision;
-it does not override this record. Historical D-stage identifiers are unchanged.
+**Strategic direction approved · 2026-12-07 · Only DEV-01.7 closure is authorized.**
+
+**Solid Foundations. Controlled Complexity. Incremental Development. Engineering Reliability.**
+
+This file is the sole authority for sequence and priorities across ARTest.
+Its historic filename preserves existing links. Revision 0.2 incorporates the
+owner's six clarifications to proposal 0.1. The Spanish review is a dated
+snapshot. Architecture decisions explain boundaries, delivery plans define
+checks and evidence records describe what actually happened. None can advance
+a phase. Keep earlier IDs, package identities, failed attempts and acceptances.
+
+**Current decision.** Candidate 012 requires fixes. Follow the
+[DEV-01.7 closure plan](../planning/dev01-7-closure.md) and the
+[candidate record](../sdk/artestdev-dev01-7.md). The
+[historical preference decision](../planning/dev01-7-preferences.md) is separate.
+Neither this revision nor technical completion constitutes owner acceptance.
+Stop at the DEV-01.7 verdict. No new features, public contract changes, C-03,
+Agent implementation, physical instrument tests or SDK removal are authorized.
+D4.3 (.NET) is paused. DEV-01.6 and earlier accepted work remain closed.
+
+## Development policy
+
+One engineer with AI assistance should be able to reproduce and maintain each
+increment. Keep one implementation scope active. Prefer the smallest change
+that closes an observed gap. Add infrastructure only for a demonstrated need,
+with a measurable benefit and a maintenance cost the project can sustain.
+
+| Area | How to decide |
+| --- | --- |
+| Engine, contracts, Test plan execution, drivers and physical safety | Require explicit ownership and limits, deterministic validation, compatibility, negative tests, cancellation, recovery and honest reporting of uncertain effects. Never trade these controls for convenience. |
+| Tools, UI, packaging and deployment | Reuse existing scripts and local builds. Verify the supported journey, diagnostics, integrity and preservation of user data. Defer speculative abstractions, infrastructure and unrelated polish. |
+| AI and hardware concepts | Test one hypothesis in isolation with bounded inputs, a measurable outcome and a recorded limitation. Use fixtures first. A prototype cannot establish production readiness or authorization. |
+
+## Independent VENTUNO Q research
+
+While Phase 1 is in progress the owner may independently explore Linux, Docker,
+Zephyr, STM32, NPU acceleration and local inference. Capture the setup, question,
+measurement and limitation when useful. Examples include memory and latency for
+a fixed text sample or a comparison of local execution environments. These
+experiments are optional and do not gate DEV-01.7. They do not start Agent or
+station integration, require changes to ARTestEngine, select a deployment stack,
+authorize physical instrument use or count as end-to-end acceptance.
+
+## First end-to-end objective
+
+After simulation and separate authorization, demonstrate one text request, one
+VENTUNO Q, one Windows station and one authorized instrument in a simple
+read-only scenario. The [hybrid decision](decisions/0004-hybrid-edge-ai.md)
+assigns language interpretation, structured intent, planning and deterministic
+ARTest.Script v1 JSON generation entirely to the Agent on the board. The
+Windows station owns validation, authorization, execution and original results.
+Neither CLI nor Engine performs AI interpretation.
+
+The demonstration passes when the authorized script can be traced to the
+request, a reading with units agrees with independent evidence within a
+predeclared tolerance, and the original verdict and cleanup status remain
+visible. An ambiguous instruction must prompt clarification. An unavailable
+capability, changed plan or missing authorization must prevent execution.
+Do not expand the command set or instrument inventory before this cycle works.
+
+## Seven phases
+
+Only the first work item of Phase 1 is active. Each subsequent implementation
+requires explicit authorization. The phase exits below are broader than the
+current delivery. The strategic phases do not renumber the DEV-01 milestones.
+
+| Phase | Dependency and work | Exit evidence |
+| --- | --- | --- |
+| 1. Windows foundation | Finish DEV-01.7, then C-03, then C-04. Apply the scoped C-05 to C-07 and D4.4 criteria below. | One reproducible candidate with separate Debug/Release, SDK, prepared Python, frozen consumer, cancellation, recovery and modular simulation records. Document limitations and unresolved findings. |
+| 2. AI readiness | After phase 1, specify offline component descriptions, station configuration and machine-readable compile/run reports. | Valid fixtures compile without activation. Reject unsupported IDs, contracts, units, ranges and stale snapshots before execution. Trace request, plan, station, approval, run, step and attempt. |
+| 3. Local text agent | Use phase 2 fixtures for local interpretation, structured intent, planning and deterministic Script v1 JSON generation on VENTUNO Q. | Valid prompts compile. Missing capabilities are refused, missing criteria prompt clarification. Record negative cases, memory and latency. No device access. |
+| 4. Hybrid integration | Verify simulated exchange before a separately authorized single-instrument read on one station. | Match the approved plan and independent measurement. Reject changes, duplicates and replay after lost responses. Preserve Engine results and cleanup status. |
+| 5. Linux port | After hybrid evidence, evaluate a native Linux x64 slice before ARM64. Keep one Core. | Compare compilation, results, cancellation, cleanup, SDK consumers and drivers with Windows. Validate process isolation separately. |
+| 6. All-in-one | Compare local ARM64 and hybrid operation under concurrent inference and acquisition. | Meet workload budgets for timing, memory and stability. Keep hybrid operation if budgets are missed and AI out of real-time loops. |
+| 7. Expansion | Select one scope at a time. D4.3 stays paused unless the owner separately reopens it after C-03/C-04 and applicable prerequisites. | External .NET consumer and mixed-runtime parity, Studio execution equivalence, or exclusive ownership across stations, according to scope. |
+
+C-05 requires repeatable configuration outside the original checkout and measured
+build prerequisites. Hosted CI is recommended. C-06 requires lifecycle coverage
+on the supported CLI path. A reproduced failure there blocks baseline acceptance.
+Resolve concurrent unsubscribe and session ownership before persistent subscribed
+hosts, D5 execution or API stabilization. C-07 requires explicit support limits
+and a decision record. Broad external review can wait. A focused independent
+review is recommended before hardware. No ABI freeze is implied.
+
+D4.3 is **deferred**, including the .NET host, SDK, generator and activation.
+Keep its design. Split D4.4 evidence without declaring the stage complete:
+
+- At baseline, verify external C++ and Python consumers, dependency diagnostics,
+  offline preparation, repeated sessions, crash handling and resource cleanup.
+- Before physical integration, measure all four C++/Python command-driver pairs.
+  Record raw samples, startup, percentiles, cancellation, failures, process and
+  handle counts separately from inference and network latency.
+- After D4.3, add .NET deployment, soak and cross-runtime conformance. D5 retains
+  its own integration requirements.
+
+See the [hybrid architecture decision](decisions/0004-hybrid-edge-ai.md).
+The approved phases above supersede the original scheduling of D4.3 and D4.4.
 
 ## Decision and baseline
 
@@ -39,7 +129,7 @@ is ACCEPTED after its two blocker corrections (2026-09-27). It includes optional
 driver/command Description in code. DEV-01.5 is ACCEPTED on 2026-09-28, including
 the diagnostic Clear corrections; see its [guide](../sdk/artestdev-dev01-5.md).
 DEV-01.6 is ACCEPTED on 2026-10-01; see its [guide](../sdk/artestdev-dev01-6.md).
-DEV-01.7 is next, remains pending and requires a separate handoff.
+The owner authorized DEV-01.7 consolidation on 2026-12-07. Acceptance remains pending.
 The owner subsequently required separate authoring SDKs/projects and an independently
 selected ARTest installation. The [scope amendment](artestdev-initial-scope.md)
 replaces the proposed bundled evaluation target for new DEV-01 distribution;
@@ -56,7 +146,7 @@ manual setup messages for missing Python/Visual Studio/components. No dependency
 download or installation assistant is included. The SDK's own installer belongs
 to DEV-01.7. This does not authorize D5 or alter C-03/C-04.
 
-## Mandatory order
+## Historical pre-.NET order
 
 | Order | Work | Current disposition |
 | --- | --- | --- |
@@ -66,8 +156,8 @@ to DEV-01.7. This does not authorize D5 or alter C-03/C-04.
 | 4 | DEV-01: ARTestDev graphical extension development | DEV-01.1/01.2/01.2-A/01.3/01.4/01.4-A and readable-ID correction/DEV-01.4-B/DEV-01.5/DEV-01.6 ACCEPTED; DEV-01.7 pending |
 | 5 | C-03: cleanup, recovery and unconfirmed physical state | Pending; mandatory before .NET |
 | 6 | C-04: minimal modular instrument scenario | Pending; depends on C-03 and remains mandatory before .NET |
-| 7 | D4.3: .NET runtime parity | Not authorized by this decision; requires the preceding gates and a separate start decision |
-| 8 | D4.4: deployment, compatibility, resource soak and measured performance | Subsequent acceptance work |
+| 7 | D4.3: .NET runtime parity | Deferred. Requires preceding gates and a separate start decision |
+| 8 | D4.4: deployment, compatibility, resource soak and measured performance | Incremental evidence as specified above |
 | 9 | D5: Studio integration | Subsequent work with its own integration gates |
 
 PY-DX-01 and DEV-01 do not absorb C-03 or C-04 or claim their acceptance.
@@ -76,7 +166,7 @@ PY-DX-01 and DEV-01 to the sequence. Completion of a tooling stage does not
 authorize the next phase. DEV-01 uses CLI subprocesses, not Studio/Engine API
 subscriptions, and does not satisfy or waive C-06 for its existing scope.
 
-## Delivery sequencing added on 2026-09-15
+## Historical delivery sequencing added on 2026-09-15
 
 Stage 4 keeps its scoped run orchestration. New Stage 4A packages the development
 kit; 4B depends on 4A and supplies guided create/build; 4C depends on 4B and supplies
@@ -118,7 +208,7 @@ C-07 does not declare ABI 1.0. This decision does not initiate any of these item
 | Python Debug/Release timeout | Closed: `TIMEOUT CLOSURE ACCEPTED`. Do not reopen without a concrete regression. Preserve eager activation, integrity and `Wait(30000)`. |
 | `ARTESTPKG015` | Separate, nonblocking publication incident. A sharing-violation mechanism was reproduced; exact attribution of the historical failure remains unproven because its original log is unavailable. Do not claim the build graph was repaired. If current tooling validation encounters it, preserve the log and report the affected gate; graph repair needs separate scope. |
 | ProcessWorker Release intermittent failure | Cause remains unresolved; isolated rerun and later complete aggregate passed. Keep as a separate follow-up, not an automatic blocker. A recurrence must be recorded and assessed, never hidden with retries until green. |
-| PicoScope/support | May continue in parallel as device-specific feedback. Physical availability, vendor installation and latency work are not required to accept the hardware-free initial tooling flow. |
+| PicoScope/support | Existing device-specific feedback remains a design input only. Physical instrument testing is not authorized. Physical availability, vendor installation and latency work are not required to accept the hardware-free initial tooling flow. |
 | Additional C-02 fault/concurrency cases and other deferred improvements | Remain deferred unless the new tooling exposes a concrete regression relevant to its own acceptance. Do not expand this iteration to collect unrelated fixes. |
 
 ## Closure evidence and document ownership

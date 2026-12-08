@@ -5,7 +5,10 @@
 The separate **0.5.0 authoring-only candidate** includes ARTestDev and an x64 MSI
 with a selectable destination. See [packaging, evidence and acceptance status](artestdev-dev01-7.md)
 and the distributed [first-use guide](../../source/ARTestDev/distribution/FIRST_USE.md).
-Its GUI journey is Generate → Edit in the IDE → Integrate to a separate ARTestCLI
+Candidate 012 requires fixes under the [closure plan](../planning/dev01-7-closure.md).
+Keep existing 0.5.0 installations intact. The [master roadmap](../architecture/roadmap-pre-dotnet.md)
+keeps .NET paused. No new runtime is part of this kit.
+Its GUI journey is Generate -> Edit in the IDE -> Integrate to a separate ARTestCLI
 installation. Python and native prerequisites are installed manually; the SDK
 contains neither a Python interpreter nor ARTestCLI/Engine. Human first-use
 acceptance is still pending. The historical accepted kit below is unchanged.

@@ -15,7 +15,7 @@ namespace ARTestDev::Native {
 namespace {
 QString directoryIdentity(const QString &path) {
     ordinary(path);
-    HANDLE directory = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), FILE_READ_ATTRIBUTES,
+    HANDLE directory = CreateFileW(reinterpret_cast<LPCWSTR>(localFilePath(path).utf16()), FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     require(directory != INVALID_HANDLE_VALUE, "Cannot identify retirement directory");
     const auto close = qScopeGuard([&] { CloseHandle(directory); });
@@ -24,7 +24,7 @@ QString directoryIdentity(const QString &path) {
     return QString::number(info.dwVolumeSerialNumber, 16) + ':' + QString::number(info.nFileIndexHigh, 16) + ':' + QString::number(info.nFileIndexLow, 16);
 }
 void deleteVerified(const QString &path, const QString &hash) {
-    HANDLE file = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), GENERIC_READ | DELETE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    HANDLE file = CreateFileW(reinterpret_cast<LPCWSTR>(localFilePath(path).utf16()), GENERIC_READ | DELETE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     require(file != INVALID_HANDLE_VALUE, "Retirement file busy/inaccessible; retry: " + path);
     const auto close = qScopeGuard([&] { CloseHandle(file); });
     BY_HANDLE_FILE_INFORMATION info{};

@@ -11,7 +11,11 @@ amendment DEV-01.4-A was accepted on 2026-09-25 after its selective-build correc
 see the [current native-build guide](../sdk/artestdev-dev01-4.md#dev-014-a--incremental-native-builds-and-bounded-retention).
 DEV-01.4-B and DEV-01.5 are also ACCEPTED; see the
 [integration guide](../sdk/artestdev-dev01-5.md). DEV-01.6 is ACCEPTED on 2026-10-01; see the
-[Test plan execution guide](../sdk/artestdev-dev01-6.md). DEV-01.7 remains pending.
+[Test plan execution guide](../sdk/artestdev-dev01-6.md). DEV-01.7 consolidation was authorized on 2026-12-07. Acceptance remains pending.
+Follow the [DEV-01.7 closure plan](../planning/dev01-7-closure.md) under the
+[master roadmap](roadmap-pre-dotnet.md). The current scope covers only defects
+and evidence needed for delivery and first use. It excludes new features,
+physical instrument testing and changes to Engine or public contracts.
 The Architect previously resolved the SDK format blocker by
 authorizing private development staging; see [the delivery guide](../sdk/artestdev-dev01-2.md#dev-012-a--automatic-resource-location-and-private-staging).
 PY-DX-01 remains accepted and closed.

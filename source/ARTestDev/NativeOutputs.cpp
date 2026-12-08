@@ -63,7 +63,7 @@ QString hashFile(const QString &path) {
         const auto found = snapshot->files.constFind(path);
         if (found != snapshot->files.cend()) return found.value().second;
         // A cache hit is valid only while this handle denies writes and replacement.
-        HANDLE file = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        HANDLE file = CreateFileW(reinterpret_cast<LPCWSTR>(localFilePath(path).utf16()), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         require(file != INVALID_HANDLE_VALUE, "Input busy or inaccessible; retry after editing: " + path);
         const auto close = qScopeGuard([&] { if (file != INVALID_HANDLE_VALUE) CloseHandle(file); });
         LARGE_INTEGER size{};
@@ -88,10 +88,23 @@ QString hashFile(const QString &path) {
 }
 void require(bool ok, const QString &message) { if (!ok) throw std::runtime_error(message.toUtf8().constData()); }
 QString absolute(const QString &path) { return QDir::cleanPath(QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath())); }
+QString localFilePath(const QString &path) {
+    // Keep ordinary names in inventories. Only Win32 file access needs the extended spelling.
+    if (path.size() < MAX_PATH - 12) return QDir::toNativeSeparators(path);
+    const QString local = absolute(path);
+    require(local.size() >= 3 && local.at(0).isLetter() && local.mid(1, 2) == ":/" && !local.mid(2).contains(':'),
+            "Absolute local drive path required: " + path);
+    const QString native = QDir::toNativeSeparators(local);
+    static const QRegularExpression device(
+        R"(^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³])(?:\.|$))", QRegularExpression::CaseInsensitiveOption);
+    for (const auto &part : local.mid(3).split('/'))
+        require(!part.endsWith('.') && !part.endsWith(' ') && !device.match(part).hasMatch(), "Ambiguous long path: " + path);
+    return QStringLiteral("\\\\?\\") + native;
+}
 void ordinary(const QString &path) {
     require(QDir::isAbsolutePath(path) && !path.startsWith("//"), "Absolute local path required: " + path);
     for (QString p = absolute(path);;) {
-        const DWORD a = GetFileAttributesW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(p).utf16()));
+        const DWORD a = GetFileAttributesW(reinterpret_cast<LPCWSTR>(localFilePath(p).utf16()));
         require(a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT), "Reparse point rejected: " + p);
         const QString parent = QFileInfo(p).absolutePath();
         if (parent == p) break;
@@ -124,7 +137,7 @@ void scan(const QString &root, const QString &dir, QJsonObject &out, bool source
     for (const auto &f : QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::Name)) {
         const QString rel = QDir(root).relativeFilePath(f.absoluteFilePath());
         if (sources && dir == root && QStringList{"bin", "obj", "out", ".artest", ".vs", ".git"}.contains(f.fileName(), Qt::CaseInsensitive)) continue;
-        const DWORD attributes = GetFileAttributesW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(f.absoluteFilePath()).utf16()));
+        const DWORD attributes = GetFileAttributesW(reinterpret_cast<LPCWSTR>(localFilePath(f.absoluteFilePath()).utf16()));
         require(attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_REPARSE_POINT), "Reparse/inaccessible entry: " + f.absoluteFilePath());
         if (f.isDir()) { out.insert(rel + '/', "directory"); scan(root, f.absoluteFilePath(), out, sources); }
         else { require(f.isFile() && out.size() < 100000, "Unsupported/oversized tree: " + root); out.insert(rel, hashFile(f.absoluteFilePath())); }
@@ -135,7 +148,7 @@ class Lock {
 public:
     explicit Lock(const QString &path) {
         ordinary(path);
-        handle_ = CreateFileW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        handle_ = CreateFileW(reinterpret_cast<LPCWSTR>(localFilePath(path).utf16()), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         require(handle_ != INVALID_HANDLE_VALUE, "Operation already active or inaccessible lock: " + path);
         LARGE_INTEGER size{};
         if (!GetFileSizeEx(handle_, &size) || size.QuadPart != 0) { CloseHandle(handle_); handle_ = INVALID_HANDLE_VALUE; require(false, "Unknown lock content preserved: " + path); }
@@ -159,7 +172,8 @@ QByteArray run(const QString &exe, const QStringList &args, const QString &cwd, 
     QFile f(log); const auto evidence = result.output + (result.detail.isEmpty() ? QByteArray{} : "\n[supervisor] " + result.detail.toUtf8() + "\n");
     require(f.open(QIODevice::WriteOnly) && f.write(evidence) == evidence.size(), "Cannot retain child output: " + log);
     require(!unconfirmed && result.status == ProcessResult::Status::Success && result.exitCode == 0,
-            "Native child failed; see " + log + ": " + result.detail);
+            QString("Native child failed (exit %1, status %2). See %3. %4")
+                .arg(result.exitCode).arg(int(result.status)).arg(log, result.detail));
     return result.output;
 }
 QString stateRoot(const QJsonObject &r) {
@@ -427,10 +441,18 @@ QJsonObject inputs(const QJsonObject &request) {
     const QString evaluation = stateRoot(r) + "/evaluation-" + QUuid::createUuid().toString(QUuid::Id128);
     mkdir(evaluation);
     const QString project = r.value("project").toString();
-    auto evaluated = QJsonDocument::fromJson(run(r.value("msbuild").toString(), {project, "/nologo", "/nr:false", "/pp:" + evaluation + "/project.xml", "/getItem:ClCompile,ClInclude,ARTestDevInput",
-        "/p:ARTestDevInner=true;PreferredToolArchitecture=x64;Configuration=" + r.value("configuration").toString() +
+    const QString properties = "/p:ARTestDevInner=true;PreferredToolArchitecture=x64;Configuration=" + r.value("configuration").toString() +
         ";Platform=x64;ARTestSDKRoot=" + r.value("sdk").toString() + ";VCToolsVersion=" + QFileInfo(r.value("toolchain").toString()).fileName() +
-        ";WindowsTargetPlatformVersion=" + version}, QFileInfo(project).absolutePath(), evaluation + "/evaluation.log")).object();
+        ";WindowsTargetPlatformVersion=" + version;
+    const auto evaluate = [&](const QString &option, const QString &log) {
+        return run(r.value("msbuild").toString(), {project, "/nologo", "/nr:false", "/m:1", option, properties},
+                   QFileInfo(project).absolutePath(), evaluation + log);
+    };
+    // MSBuild can return valid item JSON and an empty /pp file when both switches share one invocation.
+    const QString imports = evaluation + "/project.xml";
+    evaluate("/pp:" + imports, "/imports.log");
+    require(QFileInfo(imports).size() > 0, "MSBuild did not produce a nonempty preprocessed project: " + imports);
+    auto evaluated = QJsonDocument::fromJson(evaluate("/getItem:ClCompile,ClInclude,ARTestDevInput", "/evaluation.log")).object();
     require(evaluated.value("Items").isObject(), "MSBuild did not return evaluated dependencies");
     auto items = evaluated.value("Items").toObject();
     for (auto kind = items.begin(); kind != items.end(); ++kind) {
@@ -495,7 +517,7 @@ QJsonObject inputs(const QJsonObject &request) {
         if (snapshot) snapshot->kitChecked = true;
     }
     inputHashing = false;
-    out["evaluatedImports"] = digest(evaluation + "/project.xml");
+    out["evaluatedImports"] = digest(imports);
     sealScratch(evaluation, r.value("project").toString());
     inputHashing = true;
     out["msbuildTools"] = inventory(QFileInfo(r.value("msbuild").toString()).absolutePath());

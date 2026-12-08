@@ -15,5 +15,11 @@ int wmain(int argc, wchar_t **argv) {
     STARTUPINFOW startup{}; startup.cb = sizeof(startup); PROCESS_INFORMATION child{};
     if (!CreateProcessW(argv[2], command.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, nullptr, &startup, &child)) return 3;
     CloseHandle(child.hThread); CloseHandle(child.hProcess);
-    return 0;
+    if (std::wstring(argv[1]) == L"mixed") {
+        const auto other = std::filesystem::path(argv[2]).parent_path() / L"foreign" / L"vctip.exe";
+        command = L"\"" + other.wstring() + L"\" child unused \"" + argv[3] + L"\"";
+        if (!CreateProcessW(other.c_str(), command.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, nullptr, &startup, &child)) return 4;
+        CloseHandle(child.hThread); CloseHandle(child.hProcess);
+    }
+    return std::wstring(argv[1]) == L"failed-root" ? 17 : 0;
 }

@@ -27,7 +27,7 @@ class UiTests : public QObject {
 private slots:
     void sdkAssociationConfirmation() {
         namespace R = ARTestDev::Registration;
-        const auto staging = qEnvironmentVariable("ARTESTDEV_TEST_STAGING");
+        const auto staging = normalizedPath(qEnvironmentVariable("ARTESTDEV_TEST_STAGING"));
         QTemporaryDir settings, workspace;
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
         CreateRequest r{"SDK GUI", "cpp", "driver-command", workspace.path(), inspectStagingExecutable(staging + "/ARTestDev.exe")};

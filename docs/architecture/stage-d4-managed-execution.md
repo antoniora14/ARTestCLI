@@ -1,7 +1,9 @@
 # D4 - Python and .NET execution design
 
 Status: target design; the [D4.1 foundation](stage-d4-1-process-foundation.md)
-is implemented. Python/.NET execution is not yet shipped.
+is implemented. [D4.2 Python](stage-d4-2-python-runtime.md) is implemented and
+accepted. D4.3 (.NET) is paused. The original design below remains historical
+where it describes the pre-Python baseline.
 This document refines the earlier managed-runtime bridge strategy using the
 post-D3.4 source tree. It supersedes its illustrative protocol versions,
 handwritten-schema examples and unspecified process granularity.
@@ -168,6 +170,10 @@ Implementation must follow the Windows
 [named-pipe access-control rules](https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights).
 
 ## 6. Delivery plan and gates
+
+The [master roadmap v0.2](roadmap-pre-dotnet.md) defers D4.3 and brings
+C++/Python evidence from D4.4 forward. The table preserves the design scope.
+Full managed parity still depends on .NET and its separate acceptance.
 
 | Slice | Deliverable | Exit gate |
 |---|---|---|

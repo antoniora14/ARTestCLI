@@ -28,9 +28,14 @@ $packageBinding = Get-Content -Raw -LiteralPath (Join-Path $root 'package-eviden
 if ((Get-FileHash -LiteralPath $manifestPath).Hash.ToLowerInvariant() -cne $packageBinding.payloadDescriptorSha256) { throw 'Package evidence does not match the payload descriptor.' }
 $msi = Join-Path $root 'ARTestDevelopmentKit-0.5.0-evaluation-windows-x64.msi'
 if (Test-Path -LiteralPath $msi) { throw 'Preserve previous installer; use a fresh candidate directory.' }
-$wi = New-Object -ComObject WindowsInstaller.Installer
 $engine = Join-Path $env:WINDIR 'System32/msi.dll'
-if ((Get-Item $engine).VersionInfo.FileVersion -ne '5.0.19041.7725') { throw 'Installer authoring requires pinned msi.dll 5.0.19041.7725. Review/test before changing the pin.' }
+$authority = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../source/ARTest.SDK/development-kit/authoring-kit-version.json') | ConvertFrom-Json -AsHashtable
+$engineVersion = (Get-Item -LiteralPath $engine).VersionInfo.FileVersion
+$engineHash = (Get-FileHash -LiteralPath $engine).Hash.ToLowerInvariant()
+if (!$engineVersion -or $authority.installerEngineSha256[$engineVersion] -cne $engineHash) {
+    throw "Unrecognized Windows Installer engine: $engineVersion ($engineHash). Review the exact version and SHA-256 before packaging."
+}
+$wi = New-Object -ComObject WindowsInstaller.Installer
 $seen = @{}
 foreach ($entry in $manifest.files) {
     if (!$entry.path -or $entry.path -match '[\\:<>"|?*\x00-\x1f]' -or $entry.path.StartsWith('/') -or
@@ -177,7 +182,7 @@ $summary.Persist(); $db.Commit()
  payloadDescriptor=(Get-FileHash -LiteralPath $manifestPath).Hash.ToLowerInvariant()
  builder=(Get-FileHash -LiteralPath $PSCommandPath).Hash.ToLowerInvariant()
  guard=(Get-FileHash -LiteralPath $InstallGuard).Hash.ToLowerInvariant()
- msiEngine=[ordered]@{version=(Get-Item $engine).VersionInfo.FileVersion; sha256=(Get-FileHash $engine).Hash.ToLowerInvariant()}
+ msiEngine=[ordered]@{version=$engineVersion; sha256=$engineHash}
  makecabSha256=(Get-FileHash "$env:WINDIR/System32/makecab.exe").Hash.ToLowerInvariant()
 } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'installer-evidence.json') -Encoding utf8
 Write-Output "Installer: $msi"

@@ -1,5 +1,44 @@
 # ARTestCLI automated testing
 
+## DEV-01.7 consolidation
+
+Follow the [DEV-01.7 closure plan](docs/planning/dev01-7-closure.md).
+Preserve the original 010 evidence. A changed payload requires a separately
+identified candidate. Keep the [historical incident decision](docs/planning/dev01-7-preferences.md)
+independent of populated-profile preservation and human observation.
+Independent board experiments cannot satisfy these checks. No physical tests.
+
+For 012, run the native Qt tests `compilerTail`, `longNativeInventory`,
+`interrupted` and `recoveryGuards`. Include a nonzero root with telemetry,
+an authorized and a foreign child together, and a known writable compiler
+temporary directory. The external script places integration fixtures under
+its fresh external root independently of TEMP. Keep paths with spaces.
+Record the full expanded paths of failing catalog schemas. A successful
+short-path control never supersedes a long-path failure.
+
+Use the [current candidate record](docs/sdk/artestdev-dev01-7.md) for identities
+and remaining gates. Run the root Debug and Release commands sequentially.
+Record fresh builds separately from rerunning existing binaries. Keep original
+failure logs if the temporary directory or compiler environment must change.
+Run the Python suite explicitly with prepared environments. A native-only
+result never certifies Python.
+
+For ARTestDev, build the application-local CMake project with Qt 6.8.3,
+x64 v143 and the verified wheelhouse. Run the SDK association suite against
+both the Debug staging layout and the Release authoring SDK. Include a Windows
+path with backslashes. Confirm rejection of a modified platform in the correct
+descriptor for each layout. Preserve compiler and linker tracking when building
+external C++ projects.
+
+Use a disposable Windows test account and a clean machine with no existing
+registration for the evaluation ProductCode. Do not remove an existing product
+to clear a test blocker. A refusal with `DEV017_PRODUCT_IN_USE` is a guard
+test only. On a clean machine verify occupied destinations, installation,
+repeat, external projects, unknown files, current preferences and uninstall
+on C: and another drive with spaces. Archive both `preferences.json` and
+`results.json`. Failure or an unavailable check cannot count as acceptance.
+Record installer UI and first-use observations separately for each language.
+
 ## Structure
 
 The `tests\ARTestCLI.UnitTests.vcxproj` project uses Google Test 1.18, is part of

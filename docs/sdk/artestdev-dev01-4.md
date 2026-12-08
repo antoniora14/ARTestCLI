@@ -16,6 +16,18 @@ Mandatory Rebuild and unlimited retention describe the accepted baseline: the
 adjustment authorizes replacing those private policies, not integrity or recovery.
 Acceptance results are not rewritten.
 
+DEV-01.7 candidate 010 separates MSBuild preprocessing from item evaluation
+after reproducing an empty preprocessing file. Preserve both checks. A prior
+input identity may require an explicit IDE build. See the
+[consolidation record](artestdev-dev01-7.md).
+
+Candidate 011 adds strict job membership and count checks to the telemetry
+exception. A compiler error retains its nonzero status. The external test
+workspace can be distinct from MSBuild temporary storage. Candidate 012
+corrects long local file access in the native helper. This does not establish
+general long-path support in the CLI catalog. See the candidate record for
+the observed limits and separate reproduction.
+
 ## Workflow and separation
 
 Corrected staging `source/ARTestDev/build/development staging dev014 fix/<config>`

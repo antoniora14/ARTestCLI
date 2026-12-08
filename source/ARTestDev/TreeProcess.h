@@ -38,7 +38,7 @@ private:
     bool suppressTermination_ = false;
     bool audit_ = false;
     QString compilerTelemetry_;
-    bool onlyCompilerTelemetryRemains() const;
+    bool onlyCompilerTelemetryRemains(quint32 active, QString &detail) const;
     void tick();
     void stop(ProcessResult::Status reason);
     void finish();

@@ -617,7 +617,7 @@ private slots:
 
     void compilerTail_data() {
         QTest::addColumn<QString>("mode");
-        for (const char *mode : {"default-strict", "permitted", "foreign-path", "unconfirmed"}) QTest::newRow(mode) << QString::fromLatin1(mode);
+        for (const char *mode : {"default-strict", "permitted", "foreign-path", "mixed", "failed-root", "unconfirmed"}) QTest::newRow(mode) << QString::fromLatin1(mode);
     }
     void compilerTail() {
         QFETCH(QString, mode);
@@ -634,11 +634,22 @@ private slots:
             else loop.quit();
         });
         connect(&process, &TreeProcess::settled, &loop, &QEventLoop::quit);
-        QVERIFY(process.start(probe, {"parent", child, marker}, dir, 10000)); loop.exec();
+        const QString action = mode == "mixed" || mode == "failed-root" ? mode : QStringLiteral("parent");
+        QVERIFY(process.start(probe, {action, child, marker}, dir, 10000)); loop.exec();
         QVERIFY(!process.busy());
         if (mode == "permitted") QCOMPARE(result.status, ProcessResult::Status::Success);
         else if (mode == "unconfirmed") { QCOMPARE(result.status, ProcessResult::Status::TerminationUnconfirmed); QVERIFY(blocked); }
         else QCOMPARE(result.status, ProcessResult::Status::Failed);
+        if (mode == "failed-root") {
+            QCOMPARE(result.exitCode, 17);
+            QVERIFY(result.detail.contains("MSBuild failed (exit 17)"));
+        }
+        if (mode == "mixed" || mode == "foreign-path") {
+            QCOMPARE(result.exitCode, 0);
+            QVERIFY2(result.detail.contains("Unexpected compiler Job PID"), qPrintable(result.detail));
+            QVERIFY(result.detail.contains("vctip.exe"));
+        }
+        if (mode == "mixed") QVERIFY(result.detail.contains("2 active job process(es)"));
         QCOMPARE(QFileInfo::exists(marker), mode == "unconfirmed");
         put(dir + "/result.log", result.output + result.detail.toUtf8());
     }
@@ -682,6 +693,26 @@ private slots:
         Native::recover(state, project);
         QCOMPARE(Native::readObject(state + "/current/ownership.json").value("revision").toString(), phase == "current-renamed" ? revision : "old");
         QVERIFY(!QFileInfo::exists(state + "/transaction.json"));
+    }
+    void longNativeInventory() {
+        const QString root = root_ + "/long inventory";
+        const QString dir = root + "/" + QString(110, 'a') + "/" + QString(110, 'b');
+        const QString file = dir + "/driver.simulated-source.configuration.json";
+        QVERIFY(file.size() > 300);
+        QVERIFY(QDir().mkpath(dir));
+        put(file, "first");
+        const QString relative = QDir(root).relativeFilePath(file);
+        QJsonObject first;
+        try { first = Native::inventory(root); } catch (const std::exception &e) { QFAIL(e.what()); }
+        QCOMPARE(first.value(relative).toString(), Native::digest(file));
+        put(file, "changed");
+        QVERIFY(Native::inventory(root) != first);
+
+        const auto link = root + "/redirect";
+        QVERIFY(makeJunction(link, root_ + "/long inventory/" + QString(110, 'a')));
+        QVERIFY_THROWS_EXCEPTION(std::exception, Native::inventory(root));
+        QVERIFY(RemoveDirectoryW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(link).utf16())));
+        QCOMPARE(bytes(file), QByteArray("changed"));
     }
     void recoveryGuards() {
         const QString state = root_ + "/guards", project = root_ + "/fixture.vcxproj";

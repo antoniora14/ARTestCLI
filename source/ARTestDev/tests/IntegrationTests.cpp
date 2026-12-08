@@ -67,7 +67,11 @@ class IntegrationTests final : public QObject {
     }
 private slots:
     void initTestCase() {
-        QTemporaryDir temp(QDir::tempPath() + "/ARTestDev015-XXXXXX"); QVERIFY(temp.isValid()); temp.setAutoRemove(false); root_ = temp.path();
+        // External projects must remain outside the checkout even when MSBuild needs a separate TEMP.
+        const auto base = qEnvironmentVariable("ARTESTDEV_TEST_INTEGRATION_ROOT", QDir::tempPath());
+        QVERIFY2(QDir::isAbsolutePath(base) && QDir(base).exists(), "Invalid integration test directory");
+        QTemporaryDir temp(QDir(base).filePath("ARTestDev015-XXXXXX"));
+        QVERIFY(temp.isValid()); temp.setAutoRemove(false); root_ = temp.path();
         sdk_ = qEnvironmentVariable("ARTESTDEV_TEST_STAGING"); cli_ = qEnvironmentVariable("ARTESTDEV_TEST_CLI"); python_ = qEnvironmentVariable("ARTESTDEV_TEST_PYTHON");
         config_ = qEnvironmentVariable("ARTESTDEV_TEST_CONFIGURATION", QFileInfo(sdk_).fileName());
         qInfo().noquote() << "Evidence:" << root_;
@@ -326,7 +330,15 @@ private slots:
         auto build = [&] {
             return process(qEnvironmentVariable("ARTESTDEV_TEST_MSBUILD"), {project.projectFile, "/t:Build", "/m:1", "/nr:false", "/v:minimal", "/p:Configuration=" + config_ + ";Platform=x64"}, root + "/build-" + QUuid::createUuid().toString(QUuid::Id128) + ".txt");
         };
-        if (language == "cpp") { const auto r = build(); QVERIFY2(r.status == ProcessResult::Status::Success, r.output.constData()); }
+        if (language == "cpp") {
+            const auto r = build();
+            QVERIFY2(r.status == ProcessResult::Status::Success, r.output.constData());
+            const auto inputs = R::load(project.root + "/.artest/native/" + config_ + "/current/inputs.json");
+            const auto imports = inputs.value("evaluatedImports").toString();
+            QCOMPARE(imports.size(), 64);
+            QVERIFY(imports != R::hash(QByteArray{}));
+            QVERIFY(inputs.value("evaluatedItems").toObject().value("Items").toObject().value("ClCompile").toArray().size() > 0);
+        }
         const auto cancelled = integrate(project, target, root + "/local", true); QVERIFY(!cancelled.success); QVERIFY(!QFileInfo::exists(root + "/local/installations.json"));
         QString otherId, otherPackage;
         QJsonObject otherInventory;

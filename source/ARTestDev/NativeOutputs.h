@@ -6,6 +6,7 @@ namespace ARTestDev::Native {
 // Private tooling state. No runtime manifest, receipt or ABI is defined here.
 void require(bool condition, const QString &message);
 QString absolute(const QString &path);
+QString localFilePath(const QString &path);
 void ordinary(const QString &path);
 QString digest(const QString &path);
 QJsonObject readObject(const QString &path);

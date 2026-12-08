@@ -1,8 +1,138 @@
 # DEV-01.7 — Authoring-only SDK and first-use acceptance
 
-Status: implementation candidate based on
-`1d804fe8a8d6d4a6146ede22299c60e0c89ed950`; **not ACCEPTED**.
-No changes to Engine, public SDK, ABI/API/IPC or previously accepted stages.
+Status on 2026-12-07: **candidate 012, NOT ACCEPTED**. The owner approved
+the [master roadmap v0.2](../architecture/roadmap-pre-dotnet.md) direction.
+Only the [DEV-01.7 closure plan](../planning/dev01-7-closure.md) is authorized.
+The original work started at `1d804fe`. Candidate 012 uses `91b69e5` plus local
+authoring, packaging and test changes. No changes to Engine, public ABI/API/IPC or execution.
+
+## Current consolidation and owner disposition
+
+The [separate decision record](../planning/dev01-7-preferences.md) preserves
+the owner's earlier exception response and the later request for a separate
+explicit disposition before sign-off. That review is pending. The original
+settings were not recovered. Keep the failed evidence. Preserve current
+projects, settings and unknown files. Human first use remains pending.
+Older candidate reports below are historical.
+
+### Current candidate 012
+
+The owner authorized only the [closure work](../planning/dev01-7-closure.md).
+Candidate 012 is the current evaluation kit. No acceptance or public release
+is implied. The Kit version is still 0.5.0, with no Engine or contract change.
+Keep the existing 008 installation, all earlier attempts and historical evidence.
+Do not install or remove a product on this workstation to clear a test blocker.
+
+| Candidate | MSI SHA-256 | ZIP SHA-256 |
+| --- | --- | --- |
+| 011 | `6629234c4b87ab80d6d4396257288d7821086e893aec42c57d0b1aec9bbac865` | `d4712b1e258d6a0b469f1cad2114dabf7e121b188db1dd8db10c256642594fc8` |
+| 012 | `338331db62cf4275fd617d110b7e03d5adfbb278c628abeb4c227e192558b3a9` | `bba418f441faadd4a59ca270961604248827f8b9fbe1f7178658dca8ebc8263f` |
+
+Find the packages under `artifacts/sdk-packages/dev017/candidate-012/`.
+The 012 descriptor SHA-256 is
+`1fdd4f9689f04a78ea92214665b3d4573a7a10a9eba125712a38911a38419b46`.
+The 63 inventoried files plus the descriptor matched the extracted MSI
+cabinet and ZIP for each candidate. The guard detected registered product
+008 before installation. No actual MSI lifecycle was performed here.
+
+- **011.** The external harness separates generated projects from compiler
+  temporary storage. The same project built with a writable temporary root
+  and failed with MSB4018 under restricted temporary storage. Project tracking
+  remains enabled. The supervisor reports nonzero compiler exit separately
+  from rejected tails. With exit zero, only the exact inventoried telemetry
+  path can be terminated as success. Verify the job count, image and membership
+  on the same child handle. Require final zero active processes. A mixed tail
+  is rejected. The original intermittent two-process incident has no proven cause.
+- **012.** Native inventory failed at a long path in 011. The helper now uses
+  extended local paths for Win32 access, including retention. Ordinary names
+  remain in hashes, inventories and project metadata. A regression above 300
+  characters verifies content changes and rejects a directory junction.
+  Both configurations passed. The formerly failing combined driver/command
+  project built using a new copy of the same path length.
+- **Independent limitation.** In the tested Windows environment, the CLI
+  validated the same schema at 250, 258 and 259 characters and rejected it
+  at 260, 261 and 269 with `EXTENSION_CATALOG_EXCEPTION` in `weakly_canonical`.
+  At 300 the CLI reported `EXTENSION_CATALOG_EMPTY`. The native helper change does
+  not resolve it. Retain the failed long-root run separately from shorter
+  external runs. No changes to catalog validation or access checks in Engine.
+
+With a short external project root and separate writable compiler temporaries,
+all three Release x64 C++ integration journeys passed on 012. Command-only
+passed again with read access denied to 406 tracked implementation and test
+files. These runs used the previously identified CLI/Engine copies. They
+are not a full Python or clean-machine distribution test. The native
+supervisor/recovery selection passed 13/13 per configuration including the
+long inventory and mixed-tail cases. No automatic retries were added.
+
+The local report, logs, source identities and pending human observation form
+are under `artifacts/acceptance/dev017-native-011/012/`, with earlier attempts
+one directory above. Reuse neither 010 nor 011 observations for 012. The
+[historical disposition](../planning/dev01-7-preferences.md), current settings,
+fresh root builds, supported CPython matrix, two-drive lifecycle and outside
+participant must be evaluated independently before acceptance.
+
+### Historical 010 baseline
+
+The Release build contains both the SDK association and publication diagnostic
+corrections. Evaluation kit 0.5.0 remains separate from native SDK 0.4.1 and
+Python SDK 0.2.1. The candidate lives in
+`artifacts/sdk-packages/dev017/candidate-010/`. SHA-256 bindings:
+
+| Item | SHA-256 |
+| --- | --- |
+| MSI | `5b69e1400fcbd2b219dd58f2ff90330ba1d81e1cff5eb86469702cc3acc17421` |
+| ZIP | `a3b2f26147c545d160499e34c67831749b8860952ded19c0fe1ffd9ad6c8e664` |
+| Descriptor | `b74f56df2ec0717d0bcd34a2c2c0a6161899c102cdb6214b17140b3aaa0f08f1` |
+
+A read-only comparison verified all 63 inventoried files and the descriptor
+against the ZIP and the actual cabinet embedded in the MSI. It checked the
+destination guard and product identity separately. Static inspection does not
+establish installation, uninstallation or interactive behavior.
+
+All unpublished 0.5.0 candidates share a ProductCode. Candidate 008 is registered
+on this machine. Do not run 010 over it or remove it for testing. The harness
+now rejects an existing product before invoking Windows Installer and checks
+the installed descriptor again before removal. It writes the comparison of
+read-only preference digests even on failure and publishes results only after
+the final check. An absent key in the test account does not establish
+preservation of the owner's settings.
+
+Run the lifecycle on a clean, disposable Windows x64 test machine with two
+local drives, a separate runtime and known test preferences. Preserve the
+before/after evidence. Repeat external validation with the supported CPython
+3.13 x64 installation. Observe the exact 010 MSI visually and both journeys
+as described below. Record a new root Debug/Release build with the required
+dependencies. See [verification](../../TESTING.md) and the local evidence in
+`artifacts/acceptance/dev017-consolidation-91b69e5/`. Existing results from
+006 and 008 cannot satisfy these gates.
+
+## Superseded candidate 009 and native validation
+
+The consolidation exercise reproduced two distinct issues in a generated project.
+With MSBuild 18.13.1, requesting project preprocessing and evaluated items in
+one invocation returned valid JSON but left a zero-byte XML file. Six standalone
+queries reproduced it. The old input record hashed the empty file. Separate
+preprocessing of that project produced 1,280,490 bytes with identical hashes
+in two runs. Candidate 010 requests each output separately with matching global
+properties and rejects missing or empty preprocessing output. A previous
+fingerprint may require a new IDE build. No automatic rebuild is introduced.
+
+An instrumented test copy of the supervisor also observed the root exiting with
+code zero while a job process was still active. This occurred intermittently
+with Insiders MSBuild 18.13.1. A process name alone did not establish the cause.
+Candidate 010 samples root termination before the job count, reports active
+processes or unavailable accounting and retains fail-closed supervision.
+There is no general exception for MSBuild descendants. The Community 18.10.1
+x64 probe completed 16 item and 16 preprocessing queries without that failure.
+In the 010 Release integration run using Community's amd64 MSBuild, driver-only
+and driver-command passed. Command-only stopped while building its supporting
+driver. The root returned 0 with two active Job processes. A separate control
+using Community's Bin/MSBuild.exe and the same x64 target passed command-only
+once. This does not isolate a cause or establish reliable completion on either
+host. Keep the issue open. These runs used the extracted kit and a separate
+runtime under the checkout's test area. They do not replace the full external
+gate. See `artifacts/acceptance/dev017-consolidation-91b69e5/final/` for the
+report, process traces and SHA-256 index.
 
 ## Focused C++ SDK association correction (candidate)
 
@@ -85,7 +215,7 @@ Separate source/binary hashes, new Debug/Release results and unsuccessful attemp
 are retained in `artifacts/acceptance/dev017-publication-diagnostics/`. Earlier
 evidence is unchanged. This diagnostic correction does not accept DEV-01.7.
 
-## Preservation incident — blocked gate
+## Historical preservation incident - blocked at the time of testing
 
 An intermediate version of the **test harness**, not the MSI, ran `New-Item -Force`
 on `HKCU\Software\ARTest\ARTestDev` while preparing a marker. That operation emptied
@@ -141,9 +271,10 @@ review and ARTest terms remain out of scope.
 
 ## Local installer
 
-The builder uses Windows Installer Automation **5.0**, pinned to
-`msi.dll 5.0.19041.7725`, and Windows' `makecab.exe`. Their exact SHA-256 values are
-recorded. No third-party tool is installed. MSI construction is separate from the
+The builder uses Windows Installer Automation **5.0** and Windows' `makecab.exe`.
+The authoring kit authority pins exact version/hash pairs for `msi.dll` builds
+5.0.19041.7725 (historical) and 5.0.19041.7846 (candidate 010). Other pairs
+are rejected. The builder records both tool hashes. No third-party tool is installed. MSI construction is separate from the
 Engine solution and normal build. `ARTestDevInstallGuard` belongs exclusively to
 ARTestDev CMake, uses Win32/MSI with static CRT and only validates the destination.
 Windows Installer owns copying, registration, rollback and uninstallation.
@@ -201,7 +332,7 @@ There are 63 inventoried files plus the descriptor. SHA-256:
 | Artifact | SHA-256 |
 | --- | --- |
 | MSI | `aae32ed1f773e5f5b34cbc12fc5ffc18592f5041aed27f31e810877b6bdf4e18` |
-| ZIP | `2f6e0716c30093640ccb1e23d91b0f7468f80448666585401bb674a784e2877b` |
+| ZIP | `2f6e0716c30103640ccb1e23d91b0f7468f80448666585401bb674a784e2877b` |
 | Payload descriptor | `bf63d7e0456324273ba6d552238113fb0bd1aff7f24e24ad3fd37bcea5b92c05` |
 
 Candidates 004, 005 and 006 have byte-identical descriptor/payload; the installer
@@ -292,10 +423,10 @@ manual evidence, not source changes, and bind it to the SHA-256 of the MSI used.
 
 ## Architect review
 
-Architect: review only DEV-01.7 based on `1d804fe`, uncommitted changes, this guide and
+Architect: review only DEV-01.7 against the current candidate revision, local changes, this guide and
 SHA-256 evidence for the exact candidate. Check the minimum package, x64 installer
 with selectable destination, uninstall preservation, runtime/prerequisite separation
-and Generate → Edit → Integrate without PowerShell or automatic execution. Compare
+and Generate -> Edit -> Integrate without PowerShell or automatic execution. Compare
 matrices, retained failures, inventories, frozen compatibility and the separate human
 observation status. Return **DEV-01.7 ACCEPTED** or **DEV-01.7 REQUIRES FIXES**, with
 verifiable findings. Do not accept without completing the mandatory human gate.

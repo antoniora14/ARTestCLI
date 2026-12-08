@@ -29,7 +29,7 @@ class SdkAssociationTests : public QObject {
     }
 private slots:
     void initTestCase() {
-        sdk_ = qEnvironmentVariable("ARTESTDEV_TEST_STAGING");
+        sdk_ = QDir::fromNativeSeparators(qEnvironmentVariable("ARTESTDEV_TEST_STAGING"));
         QVERIFY2(inspectStagingExecutable(sdk_ + "/ARTestDev.exe").valid, "Verified staging required");
         QTemporaryDir dir(qEnvironmentVariable("ARTESTDEV_ASSOCIATION_EVIDENCE", QDir::tempPath()) + "/SDK association spaces-XXXXXX");
         QVERIFY(dir.isValid()); dir.setAutoRemove(false); root_ = dir.path(); qInfo().noquote() << "Evidence:" << root_;
@@ -116,7 +116,14 @@ private slots:
         if (mode != "missing") {
             R::copy(sdk_, other);
             if (mode == "corrupt") R::write(other + "/native-sdk/sdk-version.json", "corrupt");
-            else { auto descriptor = R::load(other + "/artestdev-staging.json"); descriptor["platform"] = "incompatible"; R::save(other + "/artestdev-staging.json", descriptor); }
+            else {
+                const auto path = other + (QFile::exists(other + "/artest-authoring-sdk.json")
+                    ? "/artest-authoring-sdk.json" : "/artestdev-staging.json");
+                QVERIFY(QFile::exists(path));
+                auto descriptor = R::load(path);
+                descriptor["platform"] = "incompatible";
+                R::save(path, descriptor);
+            }
         }
         const auto before = R::read(props); const auto p = inspectSdkAssociation(file, other + "/ARTestDev.exe"); QVERIFY(!p.valid);
         changeProjectSdk(p, other + "/ARTestDev.exe"); QCOMPARE(R::read(props), before);

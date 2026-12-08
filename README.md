@@ -19,7 +19,7 @@ ARTestCLI is the command-line host for **ARTestEngine**, a test-sequencing engin
 
 This repository contains the Engine, CLI, developer SDKs, reference commands, simulated drivers, and regression tooling. It is the execution foundation intended for future integration with **ARTestStudio**, the visual diagram editor.
 
-> **Development preview.** C++ and Python execution are implemented; .NET is next. Public contracts remain experimental. The included instrument drivers are simulations, not production hardware drivers.
+> **Development preview.** C++ and Python execution are implemented. The current priority is a Windows development baseline followed by hybrid Edge AI integration. .NET is deferred. Public contracts remain experimental. The included instrument drivers are simulations, not production hardware drivers.
 
 ## Why ARTest?
 
@@ -281,12 +281,22 @@ Test plans use ARTest.Script version 1. See the [native sample](source/Scripts/E
 
 ## Roadmap
 
+The [ARTest master roadmap v0.2](docs/architecture/roadmap-pre-dotnet.md)
+governs priorities. Only [DEV-01.7 closure](docs/planning/dev01-7-closure.md)
+is authorized. Independent VENTUNO Q research can proceed without integration
+or Engine changes. The future demonstration is one text request and one
+independently verified reading on one authorized instrument.
+
 | Milestone | Status |
 | --- | --- |
 | Native SDK, generated metadata and independent compatibility kit | Implemented |
 | D4.2 — Python host, SDK and cross-runtime execution | Implemented; automated and manual acceptance recorded |
-| D4.3 — .NET host and SDK | Next |
-| D4.4 — Deployment, compatibility, soak and performance acceptance | Planned |
+| DEV-01.7 - Authoring SDK | Candidate 012 requires fixes. Delivery, first use and owner decisions pending |
+| C-03 / C-04 - Recovery and modular instruments | Required for the Windows development baseline |
+| C-05 / C-06 / C-07 | Scoped criteria in the [approved roadmap](docs/architecture/roadmap-pre-dotnet.md) |
+| Edge AI | Future only. Interpretation, planning and deterministic JSON generation on VENTUNO Q. Windows validates, authorizes, executes and reports |
+| D4.3 - .NET host and SDK | Deferred by owner decision on 2026-12-07 |
+| D4.4 - Deployment, compatibility, soak and performance | Incremental C++/Python evidence first. Full parity deferred |
 | ARTestStudio integration | Planned after the pre-integration gates |
 
 Outstanding findings include public subscription/session-close semantics, complete offline catalog descriptors, stable diagnostic correlation, and long-running host validation. Their disposition is tracked in the [D4.2 architecture record](docs/architecture/stage-d4-2-python-runtime.md#planning-findings-before-arteststudio).

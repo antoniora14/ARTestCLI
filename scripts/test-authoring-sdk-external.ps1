@@ -56,8 +56,10 @@ try {
  $denied=$false
  try { $probe=[IO.File]::OpenRead((Join-Path $repo 'source/ARTestDev/Authoring.cpp')); $probe.Dispose() } catch [IO.IOException] { $denied=$true }
  if(!$denied) { throw 'Checkout denial probe failed.' }
+ $previousIntegrationRoot=$env:ARTESTDEV_TEST_INTEGRATION_ROOT
  Push-Location $root
  try {
+  $env:ARTESTDEV_TEST_INTEGRATION_ROOT=$root
   & "$harness/ARTestDevAuthoringTests.exe" -o "$root/authoring.txt,txt"
   if($LASTEXITCODE) { throw "External authoring exit $LASTEXITCODE" }
   $env:ARTESTDEV_TEST_PYTHON=''
@@ -78,7 +80,10 @@ try {
     if($LASTEXITCODE) { throw "External Python integration exit $LASTEXITCODE" }
    } finally { $compilerLock.Dispose() }
   }
- } finally { Pop-Location }
+ } finally {
+  $env:ARTESTDEV_TEST_INTEGRATION_ROOT=$previousIntegrationRoot
+  Pop-Location
+ }
  [ordered]@{archiveSha256=$binding.archiveSha256; descriptorSha256=$binding.payloadDescriptorSha256; lockedCheckoutFiles=$locks.Count; checkoutDeniedProbe=$denied; sdk=$sdk; workingDirectory=$root; authoring='pass'; nativeWithPythonLocked='pass'; integration=([bool]$CliDirectory); pythonWithMsbuildLocked=([bool]$CliDirectory); human='pending'} | ConvertTo-Json | Set-Content "$root/results.json"
 } finally { foreach($handle in $locks) { $handle.Dispose() } }
 Write-Output "External evidence: $root"

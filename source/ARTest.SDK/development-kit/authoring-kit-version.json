@@ -6,5 +6,9 @@
   "nativeSdkVersion": "0.4.1",
   "pythonSdkVersion": "0.2.1",
   "qtVersion": "6.8.3",
-  "installerCompiler": "Windows Installer Automation 5.0 (msi.dll 5.0.19041.7725), makecab"
+  "installerCompiler": "Windows Installer Automation 5.0, makecab",
+  "installerEngineSha256": {
+    "5.0.19041.7725": "7db4abf2627c14144a1a708813bac55211e951aade8df441a26f9b86bb0431d7",
+    "5.0.19041.7846": "344780cc3864010a7d016d6ca7d36e44a6eadd965eb90601d5dba47add8473f8"
+  }
 }

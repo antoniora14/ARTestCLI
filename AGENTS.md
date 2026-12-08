@@ -96,8 +96,17 @@ unless the user explicitly requests them.
   Clear in all diagnostic panels and inspection-scoped suppression. Read
   docs/sdk/artestdev-dev01-5.md. DEV-01.6 is ACCEPTED on 2026-10-01, including
   explicit Test plan execution and the authorized private long-path/worker import
-  corrections; read docs/sdk/artestdev-dev01-6.md. DEV-01.7 is next and requires
-  a separate implementation handoff; it remains pending.
+  corrections; read docs/sdk/artestdev-dev01-6.md. The 2026-12-07 owner decision authorizes
+  DEV-01.7 closure only. The sole master roadmap is
+  docs/architecture/roadmap-pre-dotnet.md (v0.2). Follow
+  docs/planning/dev01-7-closure.md and docs/sdk/artestdev-dev01-7.md.
+  Candidate 012 is not accepted. Keep the separate owner decision in
+  docs/planning/dev01-7-preferences.md pending explicit disposition.
+  Never uninstall an existing SDK for testing. Preserve current preferences.
+  Maintain strict Engine, driver, execution and physical safety controls.
+  Keep tools and delivery simple. Independent VENTUNO Q research does not
+  initiate integration. D4.3 is paused. No C-03, new features, Agent work,
+  public contract changes or physical instrument tests are authorized.
   Always-Rebuild, repeated full-toolchain hashing and indefinite native output
   retention are replaceable tooling policies, not runtime invariants. Preserve
   content integrity, ownership and interrupted recovery. DEV-01.5 acceptance
