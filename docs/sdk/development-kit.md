@@ -5,7 +5,7 @@
 The separate **0.5.0 authoring-only candidate** includes ARTestDev and an x64 MSI
 with a selectable destination. See [packaging, evidence and acceptance status](artestdev-dev01-7.md)
 and the distributed [first-use guide](../../source/ARTestDev/distribution/FIRST_USE.md).
-Candidate 012 requires fixes under the [closure plan](../planning/dev01-7-closure.md).
+Candidate 013 requires fixes under the [closure plan](../planning/dev01-7-closure.md).
 Keep existing 0.5.0 installations intact. The [master roadmap](../architecture/roadmap-pre-dotnet.md)
 keeps .NET paused. No new runtime is part of this kit.
 Its GUI journey is Generate -> Edit in the IDE -> Integrate to a separate ARTestCLI

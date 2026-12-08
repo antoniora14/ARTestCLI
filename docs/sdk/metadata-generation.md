@@ -76,7 +76,10 @@ semantic checks remain necessary for relationships such as CAN DLC/data length.
 - A schema ID defaults to componentId.parameters.v1 or componentId.configuration.v1.
   Supply schemaId explicitly to preserve an established contract. The schema
   revision is independent of the component's implementation version.
-- Filenames are schemas/componentId.parameters.json or configuration.json.
+- The generator writes one `schemas/<typeId>.json` per unique component, matching
+  Python. The manifest retains the full role, schema ID and relative path.
+  Consumers use that path, including historical `.parameters.json` and
+  `.configuration.json` paths. Never rename an installed file in place.
   Paths are generated, never accepted from component authors.
 - IDs use lowercase alphanumeric segments separated by dots or hyphens and are
   limited to 160 characters in this generator. Versions currently use numeric

@@ -11,7 +11,7 @@ snapshot. Architecture decisions explain boundaries, delivery plans define
 checks and evidence records describe what actually happened. None can advance
 a phase. Keep earlier IDs, package identities, failed attempts and acceptances.
 
-**Current decision.** Candidate 012 requires fixes. Follow the
+**Current decision.** Candidate 013 requires fixes. Follow the
 [DEV-01.7 closure plan](../planning/dev01-7-closure.md) and the
 [candidate record](../sdk/artestdev-dev01-7.md). The
 [historical preference decision](../planning/dev01-7-preferences.md) is separate.

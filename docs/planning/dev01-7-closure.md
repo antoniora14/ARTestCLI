@@ -11,9 +11,12 @@ run a Test plan.
 
 ### Current execution record
 
-The [candidate record](../sdk/artestdev-dev01-7.md) identifies 012 as the
-current package and retains 010 and 011 as evidence. Use 012 for outstanding
-checks unless a delivered input changes. The original baseline below records
+The [candidate record](../sdk/artestdev-dev01-7.md) identifies 013 as the
+current evaluation package. Retain 010 through 012 as historical evidence.
+On 2026-12-08 the owner authorized the bounded simplification of generated
+paths and names. Verify the shorter native schema paths against the original
+long roots, old packages and SDK reassociation. Keep full IDs and the Engine
+unchanged. Use 013 for outstanding checks unless a delivered input changes. The original baseline below records
 the starting point, including failed runs. Its observation form must never
 be used unchanged for a later MSI.
 

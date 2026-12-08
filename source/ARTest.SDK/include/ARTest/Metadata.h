@@ -90,7 +90,8 @@ inline void MetadataVersion(const std::string &value)
             throw std::invalid_argument("Conflicting schema ID: " + schemaId);
         if (schema["type"] != "object")
             throw std::invalid_argument("Component parameters/configuration must be an object.");
-        const auto path = "schemas/" + entry->id + "." + role + ".json";
+        // One schema per unique typeId. The role belongs to the manifest and schema ID.
+        const auto path = "schemas/" + entry->id + ".json";
         output.schemas.emplace(path, std::move(schema));
         Json component = {
             {"kind", driver ? "instrumentDriver" : "command"},

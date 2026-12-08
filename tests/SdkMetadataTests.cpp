@@ -111,6 +111,22 @@ TEST(SdkMetadataTests, DefinitionFeedsManifestAndAbiWithoutConstructingComponent
     EXPECT_EQ(bundle.schemas.size(), 2U);
 }
 
+TEST(SdkMetadataTests, ShortPathsPreserveSchemaRolesAndDefaultIdentities)
+{
+    const auto bundle = GenerateMetadata(Describe(), "Example.dll");
+    const auto &components = bundle.manifest.at("components");
+    const auto &parameters = components.at(0).at("schemas").at(0);
+    const auto &configuration = components.at(1).at("schemas").at(0);
+    EXPECT_EQ(parameters.at("role"), "parameters");
+    EXPECT_EQ(parameters.at("schemaId"), "com.test.command.parameters.v1");
+    EXPECT_EQ(parameters.at("path"), "schemas/com.test.command.json");
+    EXPECT_EQ(configuration.at("role"), "configuration");
+    EXPECT_EQ(configuration.at("schemaId"), "com.test.driver.configuration.v1");
+    EXPECT_EQ(configuration.at("path"), "schemas/com.test.driver.json");
+    for (const auto &component : components)
+        EXPECT_EQ(bundle.schemas.count(component.at("schemas").at(0).at("path").get<std::string>()), 1U);
+}
+
 TEST(SdkMetadataTests, GeneratedSchemasEnforceTheRealEngineValidationRules)
 {
     const auto bundle = GenerateMetadata(Describe(), "Example.dll");
@@ -118,7 +134,7 @@ TEST(SdkMetadataTests, GeneratedSchemasEnforceTheRealEngineValidationRules)
     {
         EXPECT_TRUE(artest::SchemaValidator::Check(schema).Succeeded()) << path;
     }
-    const auto &schema = bundle.schemas.at("schemas/com.test.command.parameters.json");
+    const auto &schema = bundle.schemas.at("schemas/com.test.command.json");
     EXPECT_TRUE(ValidateValue(schema, Json{{"channel", 1}}).Succeeded());
     for (const auto &value : std::vector<Json>{
              Json::object(), {{"channel", 0}}, {{"channel", 5}},
@@ -206,8 +222,8 @@ TEST(SdkMetadataTests, IdenticalSchemasMayShareOneIdentityWithoutConstructingCom
             .schema = Schema::Object().Required("channel", Schema::Integer().Minimum(1).Maximum(4)),
             .schemaId = "com.test.command.parameters.v1"}});
     const auto bundle = GenerateMetadata(definition, "Example.dll");
-    EXPECT_EQ(bundle.schemas.at("schemas/com.test.command.parameters.json"),
-              bundle.schemas.at("schemas/com.test.other.parameters.json"));
+    EXPECT_EQ(bundle.schemas.at("schemas/com.test.command.json"),
+              bundle.schemas.at("schemas/com.test.other.json"));
     EXPECT_EQ(bundle.manifest["components"][2]["schemas"][0]["schemaId"],
               "com.test.command.parameters.v1");
 }

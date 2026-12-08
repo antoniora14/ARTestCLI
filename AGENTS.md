@@ -100,7 +100,7 @@ unless the user explicitly requests them.
   DEV-01.7 closure only. The sole master roadmap is
   docs/architecture/roadmap-pre-dotnet.md (v0.2). Follow
   docs/planning/dev01-7-closure.md and docs/sdk/artestdev-dev01-7.md.
-  Candidate 012 is not accepted. Keep the separate owner decision in
+  Candidate 013 is not accepted. Preserve 012 and earlier evidence. Keep the separate owner decision in
   docs/planning/dev01-7-preferences.md pending explicit disposition.
   Never uninstall an existing SDK for testing. Preserve current preferences.
   Maintain strict Engine, driver, execution and physical safety controls.

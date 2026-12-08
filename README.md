@@ -291,7 +291,7 @@ independently verified reading on one authorized instrument.
 | --- | --- |
 | Native SDK, generated metadata and independent compatibility kit | Implemented |
 | D4.2 — Python host, SDK and cross-runtime execution | Implemented; automated and manual acceptance recorded |
-| DEV-01.7 - Authoring SDK | Candidate 012 requires fixes. Delivery, first use and owner decisions pending |
+| DEV-01.7 - Authoring SDK | Candidate 013 requires fixes. Delivery, first use and owner decisions pending |
 | C-03 / C-04 - Recovery and modular instruments | Required for the Windows development baseline |
 | C-05 / C-06 / C-07 | Scoped criteria in the [approved roadmap](docs/architecture/roadmap-pre-dotnet.md) |
 | Edge AI | Future only. Interpretation, planning and deterministic JSON generation on VENTUNO Q. Windows validates, authorizes, executes and reports |

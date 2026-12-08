@@ -1,9 +1,9 @@
 # DEV-01.7 — Authoring-only SDK and first-use acceptance
 
-Status on 2026-12-07: **candidate 012, NOT ACCEPTED**. The owner approved
+Status on 2026-12-08: **candidate 013, NOT ACCEPTED**. The owner approved
 the [master roadmap v0.2](../architecture/roadmap-pre-dotnet.md) direction.
 Only the [DEV-01.7 closure plan](../planning/dev01-7-closure.md) is authorized.
-The original work started at `1d804fe`. Candidate 012 uses `91b69e5` plus local
+The original work started at `1d804fe`. Candidate 013 uses `91b69e5` plus local
 authoring, packaging and test changes. No changes to Engine, public ABI/API/IPC or execution.
 
 ## Current consolidation and owner disposition
@@ -15,10 +15,46 @@ settings were not recovered. Keep the failed evidence. Preserve current
 projects, settings and unknown files. Human first use remains pending.
 Older candidate reports below are historical.
 
-### Current candidate 012
+### Current candidate 013
+
+**Simplificación de rutas y nombres generados · 2026-12-08.** The native
+[generator](metadata-generation.md) emits `schemas/<typeId>.json` for new
+builds. Dropping the redundant role saves 14 characters for driver schemas
+and 11 for command schemas. Keep the manifest role, default and explicit
+schema IDs, component identity, version and validation rules. Old packages
+keep their original paths. Rebuild after SDK reassociation. Do not bulk
+rename existing files. The shared registration journal, ownership names,
+UUIDs, hashes, Engine and public contracts are unchanged.
+
+The 0.5.0 evaluation kit is in `artifacts/sdk-packages/dev017/candidate-013/`.
+Only the native metadata header and descriptor changed in the 64-file payload.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| MSI | `628089e6c35beab1c983763e77cc58f5490c32ce4030b2f67be6736e126fc040` |
+| ZIP | `892152a0d436af77f834d0e6efcff9f29ff5daa6238d070b0713bddbbd42d718` |
+| Descriptor | `0e4c785393a5434a0591f3c189c1d8a324475dc468efeed0f331b3c6b9d41540` |
+
+With the same DLL and schema bytes, the CLI rejected the old paths at 266
+and 269 characters and accepted the shortened 252 and 255 character paths.
+A 274 character path shortened to 260 still failed in this environment.
+Preserve that separate Engine issue and the original 010 process incident.
+Evidence and the blank observation form bound to 013 are under
+`artifacts/acceptance/dev017-paths-013/`. The installed 008 must remain intact.
+
+All three external C++ variants passed at the same root length as 011.
+Committed candidate paths measured 252 to 258 characters. The 012-to-013
+reassociation test rejected stale output and then integrated the rebuilt
+project. Command-only passed again with 407 checkout files locked. In each
+configuration, 265 tests passed and 31 were disabled in the isolated build
+using verified local dependencies. The frozen consumer passed 8/8 per cell.
+Normal dependency restoration and CPython 3.13 remain blocked in this
+environment. Installer lifecycle, populated settings and human use are pending.
+
+### Historical candidates 011 and 012
 
 The owner authorized only the [closure work](../planning/dev01-7-closure.md).
-Candidate 012 is the current evaluation kit. No acceptance or public release
+Candidate 012 preceded the filename change. No acceptance or public release
 is implied. The Kit version is still 0.5.0, with no Engine or contract change.
 Keep the existing 008 installation, all earlier attempts and historical evidence.
 Do not install or remove a product on this workstation to clear a test blocker.

@@ -8,13 +8,23 @@ identified candidate. Keep the [historical incident decision](docs/planning/dev0
 independent of populated-profile preservation and human observation.
 Independent board experiments cannot satisfy these checks. No physical tests.
 
-For 012, run the native Qt tests `compilerTail`, `longNativeInventory`,
+For 013, run the native Qt tests `compilerTail`, `longNativeInventory`,
 `interrupted` and `recoveryGuards`. Include a nonzero root with telemetry,
 an authorized and a foreign child together, and a known writable compiler
 temporary directory. The external script places integration fixtures under
 its fresh external root independently of TEMP. Keep paths with spaces.
 Record the full expanded paths of failing catalog schemas. A successful
 short-path control never supersedes a long-path failure.
+
+For the schema filename change, run `SdkMetadataTests` and
+`OfflineCompilationTests.LegacySchemaFilenamesCanCoexistWithShortNames` in
+both configurations. Verify generated schema paths against manifest roles,
+IDs and file contents. Repeat the three external C++ journeys under a root
+as long as the failed 011 root. Reassociate a copy of a 012 project to 013
+using `sdkReassociationIntegration`. Require rejection of stale output and
+successful integration after rebuild. Compare identical schema and DLL bytes
+at the old 266 and 269 character cases, plus 259 and 260 after shortening.
+Record the remaining Engine limit separately.
 
 Use the [current candidate record](docs/sdk/artestdev-dev01-7.md) for identities
 and remaining gates. Run the root Debug and Release commands sequentially.

@@ -247,10 +247,34 @@ TEST(OfflineCompilationTests, RejectsWrongConfiguredDriverContract)
     EXPECT_NE(result.message.find("COMMAND_INSTRUMENT_CONTRACT_MISMATCH"), std::string::npos);
 }
 
+TEST(OfflineCompilationTests, LegacySchemaFilenamesCanCoexistWithShortNames)
+{
+    PackageFixture packages;
+    const auto package = packages.root / "ARTestCmdHardware";
+    const auto path = package / "artest-extension.json";
+    auto manifest = ReadJson(path);
+    for (auto &component : manifest.at("components"))
+    {
+        auto &schema = component.at("schemas").at(0);
+        const auto id = component.at("typeId").get<std::string>();
+        const auto current = schema.at("path").get<std::string>();
+        ASSERT_EQ(current, "schemas/" + id + ".json");
+        const auto legacy = "schemas/" + id + ".parameters.json";
+        std::filesystem::rename(package / current, package / legacy);
+        schema["path"] = legacy;
+    }
+    WriteJson(path, manifest);
+    EngineClient client;
+    Prepare(client, packages.root);
+    ASSERT_TRUE(client.Compile(Plan().dump()).Succeeded());
+    ASSERT_TRUE(client.Start().Succeeded());
+    EXPECT_EQ(Finish(client)["status"], "passed");
+}
+
 TEST(OfflineCompilationTests, RejectsUnsupportedSchemasDuringPreparation)
 {
     PackageFixture packages;
-    const auto path = packages.root / "ARTestCmdHardware/schemas/com.artest.command.power.turn-on.parameters.json";
+    const auto path = packages.root / "ARTestCmdHardware/schemas/com.artest.command.power.turn-on.json";
     auto schema = ReadJson(path);
     schema["$ref"] = "https://untrusted.invalid/schema";
     WriteJson(path, schema);
@@ -281,7 +305,7 @@ TEST(PreparedPlanTests, ChangedSchemaInvalidatesActivationOfAnAlreadyCompiledPla
     EngineClient client;
     Prepare(client, packages.root);
     ASSERT_TRUE(client.Compile(Plan().dump()).Succeeded());
-    const auto path = packages.root / "ARTestCmdHardware/schemas/com.artest.command.power.turn-on.parameters.json";
+    const auto path = packages.root / "ARTestCmdHardware/schemas/com.artest.command.power.turn-on.json";
     auto schema = ReadJson(path);
     schema["description"] = "Changed after compilation";
     WriteJson(path, schema);
