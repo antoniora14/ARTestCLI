@@ -1,6 +1,6 @@
 # DEV-01.7 — Authoring-only SDK and first-use acceptance
 
-Status on 2026-12-08: **candidate 013, NOT ACCEPTED**. The owner approved
+Status on 2026-12-08: **candidate 014, NOT ACCEPTED**. The owner approved
 the [master roadmap v0.2](../architecture/roadmap-pre-dotnet.md) direction.
 Only the [DEV-01.7 closure plan](../planning/dev01-7-closure.md) is authorized.
 The original work started at `1d804fe`. Candidate 013 uses `91b69e5` plus local
@@ -15,7 +15,53 @@ settings were not recovered. Keep the failed evidence. Preserve current
 projects, settings and unknown files. Human first use remains pending.
 Older candidate reports below are historical.
 
-### Current candidate 013
+### Current candidate 014
+
+The evaluation used base `ce000ab` and the supervisor correction and tests
+now recorded in `44f3c7de3e716b8486577538e7dd2a398b636812`. The
+evaluation ZIP and MSI are under `artifacts/sdk-packages/dev017/candidate-014/`.
+All 64 files matched across the SDK directory, ZIP and embedded MSI cabinet.
+The MSI was inspected without installation. The previous SDK remains installed.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| MSI | `e409f92c1ce94c692b9cd608e6053895e40ab6ea2c530b023b2ff9053cb546b2` |
+| ZIP | `7bee2f328d7a0ccbb2089d2bdbf0b3c16249cc867266b6c93f54d335fcc50bdb` |
+| Descriptor | `999dc1b45d9b3ae7dbb8ea0b54237dd2793e92db81cd66f0fd6d95fc4a884fed` |
+
+With MSBuild 18.13.1, a second MSBuild image remained in the Windows Job
+with zero threads for over 30 seconds after a successful root exit. The
+native image path and parent PID identified it even when Win32 path lookup
+failed. In paired evaluations the issue recurred only with default telemetry.
+It was intermittent, including runs where neither setting reproduced it.
+The precise internal cause remains unconfirmed.
+
+ARTestDev sets `MSBUILD_TELEMETRY_OPTOUT=1` only in the environment passed
+to supervised MSBuild launches. The parent and unrelated launches retain
+their settings. All prior Job containment, timeout and publication checks
+remain active. A second MSBuild process still blocks completion. Keep the
+separate compiler-only policy for the exact inventoried vctip path.
+Evidence and reproduction scripts are in
+`artifacts/acceptance/dev017-msbuild-013/` (013 baseline, 014 correction).
+The corrected supervisor passed 128 evaluations across both hosts and
+architectures. In 224 paired evaluations, a second process persisted in
+5 default runs and 0 opt-out runs. Each pair produced identical evaluation
+output. Expected and observed process counts matched across all 143 audited
+traces. The regression test still rejected an unexpected MSBuild child.
+All three external C++ variants passed with Insiders x86 and
+stable x64 using matching CLI, Engine, helper and test binaries. Command-only
+passed again with Insiders x86. The isolated Insiders run denied checkout
+access to 505 files, locked Python during C++ and passed all three Python
+variants with MSBuild locked. Both official builds passed 265 tests with
+31 disabled per configuration. The focused native suite passed 27 Qt cases
+per configuration including setup and teardown. The later offline Community
+Stable run (`artifacts/of0ff25/`) compiled the CLI and Engine in Debug and
+Release x64. Each configuration recorded 265 passed and 31 skipped in the
+official CLI suite and 27 passed in the focused ARTestDev checks.
+Repeat installer lifecycle, preference preservation and human observation
+against 014 before seeking acceptance.
+
+### Historical candidate 013
 
 **Simplificación de rutas y nombres generados · 2026-12-08.** The native
 [generator](metadata-generation.md) emits `schemas/<typeId>.json` for new
@@ -309,7 +355,8 @@ review and ARTest terms remain out of scope.
 
 The builder uses Windows Installer Automation **5.0** and Windows' `makecab.exe`.
 The authoring kit authority pins exact version/hash pairs for `msi.dll` builds
-5.0.19041.7725 (historical) and 5.0.19041.7846 (candidate 010). Other pairs
+5.0.19041.7725 (historical), 5.0.19041.7846 (candidate 010) and
+5.0.19041.7940 (candidate 014, verified Microsoft Windows catalog signature). Other pairs
 are rejected. The builder records both tool hashes. No third-party tool is installed. MSI construction is separate from the
 Engine solution and normal build. `ARTestDevInstallGuard` belongs exclusively to
 ARTestDev CMake, uses Win32/MSI with static CRT and only validates the destination.

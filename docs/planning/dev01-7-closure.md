@@ -11,12 +11,19 @@ run a Test plan.
 
 ### Current execution record
 
-The [candidate record](../sdk/artestdev-dev01-7.md) identifies 013 as the
-current evaluation package. Retain 010 through 012 as historical evidence.
+The [candidate record](../sdk/artestdev-dev01-7.md) identifies 014 as the
+current evaluation package. Retain 010 through 013 as historical evidence.
+**Residual MSBuild processes: closed in ARTestDev for candidate 014.** Fix
+`44f3c7de3e716b8486577538e7dd2a398b636812` passed the native integration
+cases with Insiders x86 and the Stable x64 control, including the auxiliary
+driver. The [candidate record](../sdk/artestdev-dev01-7.md#current-candidate-014)
+records the paired evaluations, process audit and regression test. Bind the
+pending installer and first-use checks to the 014 MSI digest.
+
 On 2026-12-08 the owner authorized the bounded simplification of generated
 paths and names. Verify the shorter native schema paths against the original
 long roots, old packages and SDK reassociation. Keep full IDs and the Engine
-unchanged. Use 013 for outstanding checks unless a delivered input changes. The original baseline below records
+unchanged. The original baseline below records
 the starting point, including failed runs. Its observation form must never
 be used unchanged for a later MSI.
 
