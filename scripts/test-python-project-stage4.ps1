@@ -4,7 +4,7 @@ param(
     [string]$PythonRuntime,
     [Parameter(Mandatory = $true)]
     [string]$DependencyWheelRoot,
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders',
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community',
     [string]$ProtocPath,
     [string]$VisualCRTRoot
 )

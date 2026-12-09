@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$PythonRuntime,
     [Parameter(Mandatory = $true)][string]$DependencyWheelRoot,
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders',
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community',
     [string]$ProtocPath,
     [string]$VisualCRTRoot
 )
@@ -263,7 +263,7 @@ try {
         ("- Candidate commit: ``{0}`` plus dirty source hashes in ``candidate.json``." -f ((& git -C $repositoryRoot rev-parse HEAD | Out-String).Trim())),
         ("- Development kit: ``{0}``; SHA-256 ``{1}``." -f [IO.Path]::GetFileName($preservedArchive),(Get-FileHash -LiteralPath $preservedArchive -Algorithm SHA256).Hash.ToLowerInvariant()),
         '- Python used only the extracted private CPython; the Python flow ran with no global `python.exe` visible on `PATH`.',
-        '- C++ used the documented Visual Studio 18 Insiders/MSVC v145 toolchain.',
+        ("- C++ toolchain (MSVC v145): {0}" -f $VisualStudioPath),
         '- The installed catalog preserved both packages and its Python association; both Test plans compiled and ran after the original project paths became unavailable.',
         '- Two failed intermediate candidates are preserved: one evidence-parser defect and one overlong artificial target path; dispositions are in `candidate.json`.',
         '- C++ execution used the existing native CLI `compile`/`extension-run` path.','',

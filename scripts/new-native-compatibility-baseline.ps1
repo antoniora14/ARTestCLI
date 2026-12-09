@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$SdkRoot,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders'
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'

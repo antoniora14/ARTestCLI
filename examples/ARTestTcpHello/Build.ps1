@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$SDKRoot,
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders'
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community'
 )
 $ErrorActionPreference = 'Stop'
 $SDKRoot = (Resolve-Path -LiteralPath $SDKRoot).Path

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders')
+param([string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $vcpkg = Join-Path $VisualStudioPath 'VC/vcpkg/vcpkg.exe'

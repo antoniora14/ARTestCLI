@@ -6,7 +6,7 @@ param(
     [ValidateSet('x64')]
     [string]$Platform = 'x64',
 
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders',
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community',
 
     [switch]$SkipTests
 )
@@ -22,7 +22,7 @@ $solutionPath = Join-Path $repositoryRoot 'source\ARTestCLI.sln'
 $msbuildPath = Join-Path $VisualStudioPath 'MSBuild\Current\Bin\MSBuild.exe'
 
 if (-not (Test-Path -LiteralPath $msbuildPath)) {
-    throw "Visual Studio Insiders MSBuild was not found at: $msbuildPath"
+    throw "Visual Studio MSBuild was not found at: $msbuildPath"
 }
 
 & $msbuildPath $solutionPath /m "/p:Configuration=$Configuration" "/p:Platform=$Platform" /verbosity:minimal

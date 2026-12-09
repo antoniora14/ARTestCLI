@@ -37,7 +37,7 @@ This repository contains the Engine, CLI, developer SDKs, reference commands, si
 | Requirement | Current baseline |
 | --- | --- |
 | Operating system | Windows x64 |
-| C++ toolchain | Visual Studio 18 Insiders, Desktop development with C++, MSVC v145 and Windows SDK |
+| C++ toolchain | Visual Studio 2026 Community (Stable), Desktop development with C++, MSVC v145 and Windows SDK |
 | Language | C++20 |
 | Dependencies | Visual Studio vcpkg integration; build-time restoration of Google Test and process/protobuf dependencies |
 | Python — optional | Standard GIL-enabled CPython 3.13 x64, only for Python extensions |
@@ -55,13 +55,13 @@ Set-Location ARTestCLI
 The build script defaults to Visual Studio at:
 
 ```text
-D:\Program Files\Microsoft Visual Studio\18\Insiders
+C:\Program Files\Microsoft Visual Studio\18\Community
 ```
 
-If your installation is elsewhere, pass its actual path:
+To select a different installation, pass its actual path. For example, to compare with Insiders, run
 
 ```powershell
-.\scripts\build.ps1 -Configuration Release -Platform x64 -VisualStudioPath 'C:\Program Files\Microsoft Visual Studio\18\Insiders'
+.\scripts\build.ps1 -Configuration Release -Platform x64 -VisualStudioPath 'D:\Program Files\Microsoft Visual Studio\18\Insiders'
 ```
 
 Prefer the IDE? Open [source/ARTestCLI.sln](source/ARTestCLI.sln), select **Release | x64**, and build the solution. The PowerShell workflow additionally runs the automated acceptance gates. [build.cmd](build.cmd) exposes that workflow with a console that stays open.

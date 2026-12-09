@@ -4,7 +4,7 @@ param(
     [string]$Configuration = 'Release',
     [ValidateSet('x64')]
     [string]$Platform = 'x64',
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders'
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ function Assert-ChildPath {
 }
 
 if (-not (Test-Path -LiteralPath $msbuildPath -PathType Leaf)) {
-    throw "Visual Studio Insiders MSBuild was not found: $msbuildPath"
+    throw "Visual Studio MSBuild was not found: $msbuildPath"
 }
 
 & (Join-Path $PSScriptRoot 'package-sdk.ps1') -Configuration $Configuration -Platform $Platform

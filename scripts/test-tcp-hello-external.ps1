@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
     [Parameter(Mandatory)][string]$SDKArchive,
-    [string]$VisualStudioPath = 'D:\Program Files\Microsoft Visual Studio\18\Insiders'
+    [string]$VisualStudioPath = 'C:\Program Files\Microsoft Visual Studio\18\Community'
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent

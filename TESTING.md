@@ -119,7 +119,7 @@ To compile without running tests:
 
 ## Run from Visual Studio Test Explorer
 
-1. Open `source\ARTestCLI.sln` with Visual Studio Insiders.
+1. Open `source\ARTestCLI.sln` with Visual Studio 2026 Community (Stable).
 2. Select `x64` and `Debug` or `Release`.
 3. Open **Test > Test Explorer**.
 4. Build the solution with **Build > Build Solution**.
