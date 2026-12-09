@@ -20,6 +20,26 @@ driver. The [candidate record](../sdk/artestdev-dev01-7.md#current-candidate-014
 records the paired evaluations, process audit and regression test. Bind the
 pending installer and first-use checks to the 014 MSI digest.
 
+**Python timeout on D: investigation complete, historical failure not reproduced.**
+On 2026-12-09 at `9cf133d`, the offline Community Stable comparison ran
+`C01PythonCommandWrapsNativeLostAcknowledgement` six times per volume. All
+12 XML results passed. Debug case durations were 5.772–6.933 s on D: and
+6.224–7.377 s on C: across existing, freshly prepared and reused environments.
+The single Release controls took 1.741 s and 2.063 s respectively. Separate
+Debug CLI traces measured 4.434 s (D:) and 4.961 s (C:) for the two environment
+validations combined, using the Engine's phase clocks. Each trace recorded one
+attempt, the expected lost acknowledgement and completed cleanup.
+
+Local evidence: `artifacts/acceptance/dev017-python-dac695/pye40b3bb/`
+(`resultados.csv`, individual XMLs, `inputs.csv`, `fases-D.log`, `fases-C.log`).
+Retain the original 013 timeout and the separate 27.333 s passing Debug run
+on D:. Exclude the four setup permission failures in `pybb3ba50` from timing
+comparisons. The diagnostic now regenerates the test packages under the
+executing account and verifies their hashes against the environment receipts.
+Preserve eager activation, integrity checks and `Wait(30000)`. Revisit if a
+session trace shows the host wait expiring again. The historical cause remains
+undetermined.
+
 On 2026-12-08 the owner authorized the bounded simplification of generated
 paths and names. Verify the shorter native schema paths against the original
 long roots, old packages and SDK reassociation. Keep full IDs and the Engine
