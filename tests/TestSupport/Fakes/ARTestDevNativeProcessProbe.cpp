@@ -6,6 +6,12 @@
 #include <string>
 int wmain(int argc, wchar_t **argv) {
     if (argc != 4) return 2;
+    if (std::wstring(argv[1]) == L"environment") {
+        wchar_t value[64]{};
+        GetEnvironmentVariableW(L"MSBUILD_TELEMETRY_OPTOUT", value, 64);
+        if (std::wstring(value) != argv[2]) return 5;
+        return GetEnvironmentVariableW(L"ARTESTDEV_ENV_PROBE", value, 64) && std::wstring(value) == argv[3] ? 0 : 6;
+    }
     if (std::wstring(argv[1]) == L"child") {
         Sleep(3000);
         std::ofstream(std::filesystem::path(argv[3])) << "late writer";

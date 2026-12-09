@@ -615,6 +615,31 @@ private slots:
     }
 
 
+    void msbuildEnvironment() {
+        const QString probe = QCoreApplication::applicationDirPath() + "/ARTestDevNativeProcessProbe.exe";
+        const QString host = root_ + "/MsBuild.exe";
+        QVERIFY(QFile::copy(probe, host));
+        const auto original = qgetenv("MSBUILD_TELEMETRY_OPTOUT");
+        const auto marker = qgetenv("ARTESTDEV_ENV_PROBE");
+        const auto restore = qScopeGuard([&] {
+            if (original.isNull()) qunsetenv("MSBUILD_TELEMETRY_OPTOUT"); else qputenv("MSBUILD_TELEMETRY_OPTOUT", original);
+            if (marker.isNull()) qunsetenv("ARTESTDEV_ENV_PROBE"); else qputenv("ARTESTDEV_ENV_PROBE", marker);
+        });
+        QVERIFY(qputenv("ARTESTDEV_ENV_PROBE", "preserve = value"));
+        for (const auto &value : {QByteArray(), QByteArray("0"), QByteArray("1")}) {
+            if (value.isNull()) qunsetenv("MSBUILD_TELEMETRY_OPTOUT"); else QVERIFY(qputenv("MSBUILD_TELEMETRY_OPTOUT", value));
+            const auto tag = QString::fromLatin1(value);
+            QCOMPARE(run(host, {"environment", "1", "preserve = value"}, root_, "host-" + tag).status, ProcessResult::Status::Success);
+            QCOMPARE(qgetenv("MSBUILD_TELEMETRY_OPTOUT"), value);
+            QCOMPARE(run(probe, {"environment", tag, "preserve = value"}, root_, "peer-" + tag).status, ProcessResult::Status::Success);
+        }
+        const auto unexpected = run(host, {"parent", host, root_ + "/late.txt"}, root_, "unexpected-msbuild");
+        QCOMPARE(unexpected.exitCode, 0);
+        QCOMPARE(unexpected.status, ProcessResult::Status::Failed);
+        QVERIFY(unexpected.detail.contains("Completion rejected"));
+        QVERIFY(!QFileInfo::exists(root_ + "/late.txt"));
+    }
+
     void compilerTail_data() {
         QTest::addColumn<QString>("mode");
         for (const char *mode : {"default-strict", "permitted", "foreign-path", "mixed", "failed-root", "unconfirmed"}) QTest::newRow(mode) << QString::fromLatin1(mode);

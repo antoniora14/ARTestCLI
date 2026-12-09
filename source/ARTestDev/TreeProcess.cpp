@@ -1,6 +1,8 @@
 #include "TreeProcess.h"
 #include <QDir>
 #include <QFileInfo>
+#include <cwchar>
+#include <string>
 #include <vector>
 #include <thread>
 #define WIN32_LEAN_AND_MEAN
@@ -10,6 +12,27 @@
 namespace ARTestDev {
 namespace {
 void close(HANDLE &value) { if (value && value != INVALID_HANDLE_VALUE) CloseHandle(value); value = nullptr; }
+// With telemetry enabled, MSBuild 18.13 can leave a threadless MSBuild process in the Job.
+// Opt out in the child only. Preserve Windows' hidden per-drive entries and the parent's environment.
+bool msbuildEnvironment(std::wstring &block) {
+    constexpr wchar_t setting[] = L"MSBUILD_TELEMETRY_OPTOUT=1";
+    const int nameSize = int(std::wcscspn(setting, L"="));
+    std::unique_ptr<wchar_t, decltype(&FreeEnvironmentStringsW)> env(GetEnvironmentStringsW(), FreeEnvironmentStringsW);
+    if (!env) return false;
+    bool inserted = false;
+    for (const wchar_t *entry = env.get(); *entry; entry += std::wcslen(entry) + 1) {
+        const auto nameLength = std::wcscspn(entry, L"=");
+        const int order = nameLength ? CompareStringOrdinal(entry, int(nameLength), setting, nameSize, TRUE) : CSTR_LESS_THAN;
+        if (!order) return false;
+        if (!inserted && order != CSTR_LESS_THAN) {
+            block.append(setting, std::size(setting));
+            inserted = true;
+        }
+        if (order != CSTR_EQUAL) block.append(entry, std::wcslen(entry) + 1);
+    }
+    if (!inserted) block.append(setting, std::size(setting));
+    return true; // std::wstring supplies the second terminating NUL.
+}
 QString quote(const QString &value) {
     QString out = "\"";
     int slashes = 0;
@@ -95,8 +118,12 @@ bool TreeProcess::start(const QString &program, const QStringList &arguments, co
     std::wstring mutableCommand = command.toStdWString();
     const auto executable = QDir::toNativeSeparators(program).toStdWString();
     const auto directory = QDir::toNativeSeparators(cwd).toStdWString();
+    std::wstring environment;
+    if (ok && QFileInfo(program).fileName().compare("MSBuild.exe", Qt::CaseInsensitive) == 0)
+        ok = msbuildEnvironment(environment);
     if (ok) ok = CreateProcessW(executable.c_str(), mutableCommand.data(), nullptr, nullptr, TRUE,
-        CREATE_SUSPENDED | DETACHED_PROCESS | EXTENDED_STARTUPINFO_PRESENT, nullptr, directory.c_str(), &startup.StartupInfo, &process) != FALSE;
+        CREATE_SUSPENDED | DETACHED_PROCESS | EXTENDED_STARTUPINFO_PRESENT | (environment.empty() ? 0 : CREATE_UNICODE_ENVIRONMENT),
+        environment.empty() ? nullptr : environment.data(), directory.c_str(), &startup.StartupInfo, &process) != FALSE;
     if (ok) ok = AssignProcessToJobObject(native_->job, process.hProcess) != FALSE;
     if (ok) ok = ResumeThread(process.hThread) != DWORD(-1);
     const DWORD error = ok ? ERROR_SUCCESS : GetLastError();
