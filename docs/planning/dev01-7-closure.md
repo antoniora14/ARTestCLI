@@ -47,6 +47,29 @@ unchanged. The original baseline below records
 the starting point, including failed runs. Its observation form must never
 be used unchanged for a later MSI.
 
+**Windows catalog paths — boundary reproduced on 2026-12-09.** The official
+Community Stable x64 Debug and Release CLIs from `artifacts/of0ff25/` each
+ran `extensions validate` on the same 12 native catalogs retained from the
+013 comparison. The schema and DLL hashes matched the baseline in every case.
+Each build accepted all six paths tested at 245–259 characters and rejected
+all six tested at 260–274 with exit 6 and `EXTENSION_CATALOG_EXCEPTION` in
+`weakly_canonical`. Length here counts the absolute path to the schema file.
+On identical roots, shortening the driver filename moved one case from 273 to
+259 (accepted) and another from 274 to 260 (still rejected).
+
+The existing external 014 run passed all three C++ and three Python variants.
+Its committed registration journals put the longest candidate schema path in
+each case at 230–238 characters. These measurements cover the temporary
+catalog used during registration, which can be deeper than the final catalog.
+The external run used the ZIP and descriptor hashes recorded for 014. Local
+evidence is in `artifacts/acceptance/paths-014-bf933f3/` (individual CLI
+reports, `matrix.csv`, `binaries.csv`, `kit.csv` and `journeys.csv`).
+
+The shortened names cover the tested 014 layouts. General long-path support
+in the Engine catalog remains open. Proceed with the pending 014 installer
+and first-use checks. If integration fails at a required location, record
+the full failing schema path and diagnostic and keep that case open.
+
 ### Starting point
 
 - Base `91b69e5` plus recorded local changes. Candidate 010 is the investigation
