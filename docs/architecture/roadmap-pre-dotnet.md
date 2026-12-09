@@ -33,6 +33,26 @@ with a measurable benefit and a maintenance cost the project can sustain.
 | Tools, UI, packaging and deployment | Reuse existing scripts and local builds. Verify the supported journey, diagnostics, integrity and preservation of user data. Defer speculative abstractions, infrastructure and unrelated polish. |
 | AI and hardware concepts | Test one hypothesis in isolation with bounded inputs, a measurable outcome and a recorded limitation. Use fixtures first. A prototype cannot establish production readiness or authorization. |
 
+### How Juan, Work and Codex collaborate
+
+Working agreement recorded on 2026-12-09. Juan is the project owner and the
+engineer responsible for ARTest. He sets priorities, authorizes scope changes
+and decides whether to accept each milestone. Work and Codex are the two
+places where he uses AI assistance.
+
+1. In **Work**, Juan and the principal architect define the objective, scope
+   and evidence needed to accept the change. The architect maintains this
+   roadmap, the architecture decisions, technical documentation and operating
+   procedures. A short task in the Codex chat can refer to an existing plan.
+2. In **Codex**, carry out the authorized task in the project checkout. This
+   includes code, scripts, Git operations, environment setup and tests. If a
+   finding requires a change to the architecture, scope or acceptance criteria,
+   bring the finding back to Work before proceeding with the affected change.
+3. Bring the result back to **Work** with the revision or local diff, what was
+   tested, the evidence location and any failure or untested case. The architect
+   reviews it against the agreed criteria and updates the relevant record.
+   Juan's explicit verdict closes the milestone.
+
 ## Independent VENTUNO Q research
 
 While Phase 1 is in progress the owner may independently explore Linux, Docker,
